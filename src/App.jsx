@@ -4897,9 +4897,10 @@ const getRankingAchievements = (user) =>
           "Partit publicat al backend. Les Notes, el Rànquing i el Perfil ja llegeixen la mateixa realitat oficial.",
       });
 
+      rankingMatchSelectionRef.current = activeAdminMatchId;
       await Promise.all([
         loadRealNotes({ quiet: true }),
-        loadRealRanking({ quiet: true }),
+        loadRealRanking({ quiet: true, matchId: activeAdminMatchId }),
         refreshPublicCurrentMatch({ quiet: true }),
       ]);
     } catch (error) {
@@ -7044,10 +7045,11 @@ const fetchScoredJornades = async () => {
 
   return [...uniqueByMatchId.values()].sort(
     (first, second) =>
-      Number(first.jornada_number || first.season_match_no || 0) -
-        Number(second.jornada_number || second.season_match_no || 0) ||
       new Date(first.scheduled_kickoff_at || 0).getTime() -
-        new Date(second.scheduled_kickoff_at || 0).getTime(),
+        new Date(second.scheduled_kickoff_at || 0).getTime() ||
+      new Date(first.finalized_at || 0).getTime() -
+        new Date(second.finalized_at || 0).getTime() ||
+      String(first.match_id).localeCompare(String(second.match_id)),
   );
 };
 
