@@ -2586,21 +2586,29 @@ function getAchievementCopyCount(achievement) {
     : 1;
 }
 
-function AchievementIconCopies({ achievement, iconClassName }) {
-  const count = ["xop-xop-salinas", "yoyalodije"].includes(achievement?.id) ? 1 : getAchievementCopyCount(achievement);
-  const icons = Array.from({ length: count }, (_, index) => (
+function ProfileAchievementMedal({ achievement }) {
+  const count = getAchievementCopyCount(achievement);
+  const accessibleLabel = count > 1
+    ? `${achievement.title} · aconseguida ${count} vegades`
+    : achievement.title;
+
+  return (
     <span
-      key={`${achievement.id}-${index}`}
-      className={iconClassName}
-      title={count > 1 ? `${achievement.title} · ${index + 1} de ${count}` : achievement.title}
-      aria-label={count > 1 ? `${achievement.title} · ${index + 1} de ${count}` : achievement.title}
+      className="profile-achievement-unit"
+      title={accessibleLabel}
+      role="img"
+      aria-label={accessibleLabel}
     >
-      <AchievementIconGraphic achievement={achievement} />
+      <span className="profile-achievement-icon" aria-hidden="true">
+        <AchievementIconGraphic achievement={achievement} />
+      </span>
+      {count > 1 && (
+        <span className="profile-achievement-multiplier" aria-hidden="true">
+          x{count}
+        </span>
+      )}
     </span>
-  ));
-  return iconClassName === "profile-achievement-icon" && count > 1
-    ? <span className="vlp-profile-achievement-copies">{icons}</span>
-    : icons;
+  );
 }
 
 function RankingAchievementMedal({ achievement }) {
@@ -10702,17 +10710,6 @@ const loadRealRanking = async ({ quiet = false, matchId = null } = {}) => {
           white-space: nowrap;
           text-shadow: 0 1px 5px rgba(244, 208, 75, 0.38);
         }
-        .app-shell .vlp-profile-achievement-copies {
-          display: flex;
-          flex-wrap: wrap;
-          align-items: center;
-          gap: 6px;
-          min-width: 0;
-          max-width: 100%;
-        }
-        .app-shell .vlp-profile-achievement-copies > .profile-achievement-icon {
-          flex-shrink: 0;
-        }
         /* VLP · Només mòbil: medalles en una fila pròpia sota el nom. */
         @media (max-width: 680px) {
           .app-shell .ranking-identity-copy,
@@ -14916,9 +14913,8 @@ const loadRealRanking = async ({ quiet = false, matchId = null } = {}) => {
                               : "profile-achievement locked"
                           }
                         >
-                          <AchievementIconCopies
+                          <ProfileAchievementMedal
                             achievement={achievement}
-                            iconClassName="profile-achievement-icon"
                           />
                           <div>
                             <strong

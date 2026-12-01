@@ -4338,6 +4338,31 @@ button:focus-visible {
   font-size: 24px;
 }
 
+.profile-achievement-unit {
+  position: relative;
+  display: inline-grid;
+  justify-self: start;
+}
+
+.profile-achievement-multiplier {
+  position: absolute;
+  right: -6px;
+  bottom: -4px;
+  display: grid;
+  place-items: center;
+  min-width: 24px;
+  height: 20px;
+  padding: 0 4px;
+  border: 1px solid rgba(244, 208, 75, 0.6);
+  border-radius: 999px;
+  background: #171522;
+  color: #f4d04b;
+  font-size: 11px;
+  font-weight: 950;
+  line-height: 1;
+  white-space: nowrap;
+}
+
 .profile-achievement > div {
   display: flex;
   flex-direction: column;
@@ -8391,6 +8416,11 @@ button.notes-star:hover {
   max-width: 190px;
   box-sizing: border-box;
   overflow: hidden;
+}
+
+.app-shell .ranking-current-copy .ranking-achievement-icons {
+  flex-wrap: nowrap;
+  max-width: none;
 }
 
 .ranking-mobile-medals {
