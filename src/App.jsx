@@ -10673,7 +10673,8 @@ const loadRealRanking = async ({ quiet = false, matchId = null } = {}) => {
           overflow: visible;
         }
         .app-shell .ranking-achievement-icons {
-          flex-wrap: wrap;
+          flex-wrap: nowrap;
+          max-width: none;
           align-content: flex-start;
           min-width: 0;
           box-sizing: border-box;
@@ -10739,10 +10740,10 @@ const loadRealRanking = async ({ quiet = false, matchId = null } = {}) => {
             flex: 0 0 100% !important;
             width: 100% !important;
             max-width: 100%;
-            flex-wrap: wrap !important;
+            flex-wrap: nowrap !important;
             align-content: flex-start !important;
             justify-content: flex-start !important;
-            gap: 7px !important;
+            gap: 3px !important;
             margin: 0 !important;
             overflow: visible !important;
           }
