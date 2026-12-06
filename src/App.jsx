@@ -15994,12 +15994,14 @@ const loadRealRanking = async ({ quiet = false, matchId = null } = {}) => {
                     {confirmationMode === "revision"
                       ? lineupIsComplete
                         ? "XI 11/11"
-                        : "SENSE XI"
+                        : lineupIsConfirmed
+                          ? "Onze incomplet · es conserva l’onze confirmat"
+                          : "Onze incomplet"
                       : lineupIsConfirmed
                         ? "XI JA ENVIADA"
                       : lineupIsComplete
                         ? "XI 11/11"
-                        : "SENSE XI"}
+                        : "Onze incomplet"}
                   </span>
 
                   <span>
