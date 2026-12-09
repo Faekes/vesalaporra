@@ -3652,6 +3652,8 @@ const [selectedRankingMatchId, setSelectedRankingMatchId] = useState(null);
 const rankingMatchSelectionRef = useRef(null);
 const rankingRequestRef = useRef(0);
   const [achievementMultipliersByUser, setAchievementMultipliersByUser] = useState({});
+  const [generalAchievementMultipliersByUser, setGeneralAchievementMultipliersByUser] =
+    useState({});
 const [rankingLoading, setRankingLoading] = useState(false);
 const [rankingError, setRankingError] = useState("");
 const [rankingJornadaNumber, setRankingJornadaNumber] =
@@ -4598,15 +4600,21 @@ const [expandedProfilePrediction, setExpandedProfilePrediction] =
   ? `Jornada ${notesJornadaNumber}`
   : "jornada";
 
-const getRankingAchievements = (user) =>
-    ACHIEVEMENT_CATALOG.filter((achievement) =>
+  const getRankingAchievements = (user, scope) => {
+    const multipliersByUser =
+      scope === "general" && competitionPhase === "clausura"
+        ? generalAchievementMultipliersByUser
+        : achievementMultipliersByUser;
+
+    return ACHIEVEMENT_CATALOG.filter((achievement) =>
       (competitionPhase !== "clausura" || achievement.id !== "preseason_champion_2026") &&
       (user?.achievementIds || []).includes(achievement.id),
     ).map((achievement) => ({
       ...achievement,
       unlocked: true,
-      multiplier: achievementMultipliersByUser[user?.id]?.[achievement.id] || 1,
+      multiplier: multipliersByUser[user?.id]?.[achievement.id] || 1,
     }));
+  };
 
   const adminStarterCount = Object.values(officialMatchStatsByPlayerId).filter(
     (stats) => stats.role === "T",
@@ -9420,17 +9428,18 @@ const loadRealRanking = async ({ quiet = false, matchId = null } = {}) => {
 
     if (userIds.length === 0) {
       setAchievementMultipliersByUser({});
+      setGeneralAchievementMultipliersByUser({});
       return;
     }
 
-    const loadMultipliers = async () => {
+    const loadMultipliers = async (rpcName, setMultipliers) => {
       const next = {};
       // La funció SQL admet fins a 500 usuaris per petició.
       for (let start = 0; start < userIds.length; start += 500) {
         if (!isCurrent) return;
         const batch = userIds.slice(start, start + 500);
         const { data, error } = await supabase.rpc(
-          "vesalaporra_public_achievement_multipliers",
+          rpcName,
           { p_user_ids: batch },
         );
         if (error) throw error;
@@ -9445,14 +9454,26 @@ const loadRealRanking = async ({ quiet = false, matchId = null } = {}) => {
           next[row.user_id][row.achievement_key] = multiplier;
         }
       }
-      if (isCurrent) setAchievementMultipliersByUser(next);
+      if (isCurrent) setMultipliers(next);
     };
 
-    loadMultipliers().catch((error) => {
+    const reportMultiplierError = (error) => {
       if (isCurrent) console.warn("No s’han pogut actualitzar els multiplicadors de medalles:", error);
-    });
+    };
+
+    loadMultipliers(
+      "vesalaporra_public_achievement_multipliers",
+      setAchievementMultipliersByUser,
+    ).catch(reportMultiplierError);
+    if (competitionPhase === "clausura") {
+      loadMultipliers(
+        "vesalaporra_public_general_achievement_multipliers",
+        setGeneralAchievementMultipliersByUser,
+      ).catch(reportMultiplierError);
+    }
+
     return () => { isCurrent = false; };
-  }, [activePage, rankingUsers, phaseRankingUsers, privateLeagueMembers, profileAchievements, selectedProfileUser?.id]);
+  }, [activePage, competitionPhase, rankingUsers, phaseRankingUsers, privateLeagueMembers, profileAchievements, selectedProfileUser?.id]);
 
   useEffect(() => {
     if (
@@ -13993,7 +14014,7 @@ const loadRealRanking = async ({ quiet = false, matchId = null } = {}) => {
                     <strong>
                       <span>{currentRankingUser.displayName}</span>
                       <RankingAchievementIcons
-                        achievements={getRankingAchievements(currentRankingUser)}
+                        achievements={getRankingAchievements(currentRankingUser, rankingTab)}
                         className="current-user-icons"
                       />
                     </strong>
@@ -14372,7 +14393,7 @@ const loadRealRanking = async ({ quiet = false, matchId = null } = {}) => {
                                 </span>
 
                                 <RankingAchievementIcons
-                                  achievements={getRankingAchievements(user)}
+                                  achievements={getRankingAchievements(user, rankingTab)}
                                   className="ranking-row-medals"
                                 />
 
@@ -15821,6 +15842,7 @@ const loadRealRanking = async ({ quiet = false, matchId = null } = {}) => {
                                                 <RankingAchievementIcons
                                                   achievements={getRankingAchievements(
                                                     user,
+                                                    privateLeagueRankingTab,
                                                   )}
                                                   className="ranking-row-medals"
                                                 />
