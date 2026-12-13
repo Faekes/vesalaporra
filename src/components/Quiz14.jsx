@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { supabase } from "../lib/supabaseClient";
 import "./Quiz14.css";
 const GAME_LINK = "https://lliga-epoques-prova.boltxevic.chatgpt.site/";
+const QUIZ_CROWN = "👑";
 
 function playAnswerSound(context, outcome) {
  if (!context || context.state !== "running") return;
@@ -116,8 +117,16 @@ export default function Quiz14({userId,displayName,avatarUrl,renderOpponentBadge
  const submitRefFn=useRef(submit);submitRefFn.current=submit;
  useEffect(()=>{if(phase!=="playing"||reveal)return;let lastSecond=11;const tick=()=>{const seconds=Math.max(0,Math.ceil((deadlineRef.current-Date.now())/1000));setRemaining(seconds);if(seconds>0&&seconds<lastSecond&&!submitRef.current){playAnswerSound(audioRef.current,"tick");lastSecond=seconds;}if(seconds===0&&!submitRef.current)submitRefFn.current(-1)};tick();const t=setInterval(tick,80);return()=>clearInterval(t)},[phase,reveal,data?.index]);
  async function begin(){unlockAudio();if(!userId||checking||busy||closed||!editionReady)return;setBusy(true);setError("");const {data:r,error:e}=await supabase.rpc("quiz14_begin_edition",{p_quiz_id:current.id});setBusy(false);if(e){setError(e.message);return}setData(r);indexRef.current=r.index;deadlineRef.current=new Date(r.deadline).getTime();submitRef.current=false;phaseRef.current=r.finished?"finished":"playing";setPhase(phaseRef.current);setRemaining(Math.max(0,Math.ceil((deadlineRef.current-Date.now())/1000)));}
- const champions=editions.filter(e=>e.closed_at&&e.champion).slice().reverse();
- const championsGallery=<section className="q14-champions" aria-label="Galeria de campions dels quiz"><div className="q14-champions-heading"><span>👑</span><div><h3>GALERIA DE CAMPIONS</h3><p>Els culers que han arribat al cim</p></div></div>{champions.length?<div className="q14-champions-grid">{champions.map(e=><button className="q14-champion-frame" key={e.id} onClick={()=>{setRanking([]);setRankingView("jornada");setSelectedId(e.id);}} aria-label={"Veure classificació de "+e.title}><div className="q14-champion-portrait"><span className="q14-champion-crown" aria-label="Campió">👑</span>{e.champion.avatar_url?<img src={e.champion.avatar_url} alt={e.champion.display_name}/>:<span className="q14-champion-placeholder">⚽</span>}</div><strong>{e.champion.display_name}</strong><span className="q14-champion-quiz">{e.title}</span><small>{e.champion.score} punts</small></button>)}</div>:<p className="q14-champions-empty">El primer quadre s’omplirà quan es tanqui el primer quiz.</p>}</section>;
+ const champions=editions.filter(e=>e.closed_at&&e.champion).reverse();
+ const winsByUser = new Map();
+ for (const edition of champions) {
+  const winnerId = edition.champion.user_id;
+  if (!winnerId) continue;
+  const wins = winsByUser.get(winnerId) ?? [];
+  wins.push(edition);
+  winsByUser.set(winnerId, wins);
+ }
+ const championsGallery=<section className="q14-champions" aria-label="Galeria de campions dels quiz"><div className="q14-champions-heading"><span>👑</span><div><h3>GALERIA DE CAMPIONS</h3><p>Els culers que han arribat al cim</p></div></div>{champions.length?<div className="q14-champions-grid">{champions.map(e=><button className="q14-champion-frame" key={e.id} onClick={()=>{setRanking([]);setRankingView("jornada");setSelectedId(e.id);}} aria-label={"Veure classificació de "+e.title}><div className="q14-champion-portrait"><span className="q14-champion-crown" aria-label="Campió">{QUIZ_CROWN}</span>{e.champion.avatar_url?<img src={e.champion.avatar_url} alt={e.champion.display_name}/>:<span className="q14-champion-placeholder">⚽</span>}</div><strong>{e.champion.display_name}</strong><span className="q14-champion-quiz">{e.title}</span><small>{e.champion.score} punts</small></button>)}</div>:<p className="q14-champions-empty">El primer quadre s’omplirà quan es tanqui el primer quiz.</p>}</section>;
  const general=rankingView==="general", displayedRanking=general?generalRanking:ranking;
  const participants=displayedRanking.length;
  const finished=ranking.filter(p=>p.finished).length;
@@ -128,7 +137,26 @@ export default function Quiz14({userId,displayName,avatarUrl,renderOpponentBadge
  {general?<div className="q14-history"><div><strong className="q14-history-title">General del quiz*</strong><small>MITJANA DE PUNTS PER QUIZ PARTICIPAT</small></div></div>:historyNav}
  <div className="q14-leader-heading"><div><span className="q14-eyebrow">LA LLIGA DEL CONEIXEMENT</span><h3>🏆 CLASSIFICACIÓ</h3></div><span className="q14-live">{!general&&selected?.closed_at?"👑 FINAL":<><i/> EN DIRECTE</>}</span></div>
  <div className="q14-statrow"><div><strong>{participants}</strong><span>PARTICIPANTS</span></div><div><strong>{general?editions.length:finished}</strong><span>{general?"EDICIONS":"FINALITZATS"}</span></div></div>
- {displayedRanking.length===0?<div className="q14-empty"><div className="q14-empty-trophy">🏆</div><strong>El podi t’espera</strong><p>{general?"Encara no hi ha participants amb 3 quiz completats.":"Encara no hi ha partides registrades en aquesta edició. Sigues el primer a deixar-hi la teva marca!"}</p></div>:displayedRanking.map((p,i)=><div className={`q14-rank ${p.user_id===userId?"q14-self":""} ${!general&&selected?.closed_at&&i===0?"q14-winner":""}`} key={p.user_id}><b>{!general&&selected?.closed_at&&i===0?<span aria-label="Campió">👑</span>:i+1}</b><span className="q14-photo">{p.avatar_url?<img src={p.avatar_url} alt=""/>:"⚽"}</span><span className="q14-player">{p.display_name}{p.user_id===userId?" · TU":""}{general&&<small style={{display:"block",fontSize:".75em",opacity:.75}}>{p.editions} {p.editions===1?"quiz participat":"quizos participats"}</small>}</span><strong title={general?"Mitjana de punts per quiz participat":undefined}>{general?p.score.toLocaleString("ca-ES",{minimumFractionDigits:1,maximumFractionDigits:1}):p.score}</strong></div>)}
+ {displayedRanking.length===0?<div className="q14-empty"><div className="q14-empty-trophy">🏆</div><strong>El podi t’espera</strong><p>{general?"Encara no hi ha participants amb 3 quiz completats.":"Encara no hi ha partides registrades en aquesta edició. Sigues el primer a deixar-hi la teva marca!"}</p></div>:displayedRanking.map((player, index) => {
+  const isSelf = player.user_id === userId;
+  const isEditionWinner = !general && selected?.closed_at && index === 0;
+  const wins = general ? winsByUser.get(player.user_id) : undefined;
+  return (
+   <div className={`q14-rank ${isSelf ? "q14-self" : ""} ${isEditionWinner ? "q14-winner" : ""}`} key={player.user_id}>
+    <b>{isEditionWinner ? <span aria-label="Campió">{QUIZ_CROWN}</span> : index + 1}</b>
+    <span className="q14-photo">{player.avatar_url ? <img src={player.avatar_url} alt=""/> : "⚽"}</span>
+    <span className="q14-player">
+     {player.display_name}{isSelf ? " · TU" : ""}
+     {wins && <span className="q14-rank-crowns" role="group" aria-label="Quizos guanyats">
+      {wins.map(edition => <span key={edition.id} role="img" aria-label={edition.title} title={edition.title}>{QUIZ_CROWN}</span>)}
+     </span>}
+    </span>
+    <strong title={general ? "Mitjana de punts per quiz participat" : undefined}>
+     {general ? player.score.toLocaleString("ca-ES", { minimumFractionDigits: 1, maximumFractionDigits: 1 }) : player.score}
+    </strong>
+   </div>
+  );
+ })}
  {general&&<p className="q14-note">* Cal completar almenys 3 quizos.</p>}
  <p className="q14-autoupdate"><span className="q14-live-dot"/> {!general&&selected?.closed_at?"Resultats definitius guardats":"El rànquing es sincronitza cada 7 segons"}</p></aside>;
  return <div className="q14-root"><header className="q14-top"><div className="q14-title-lockup"><span className="q14-brand">QUIZ<span>14</span> <em>⚡</em></span><p className="q14-edition-title">{renderOpponentBadge?.(current)}<span>{quizTitle}</span></p></div></header><div className="q14-layout"><main className="q14-main">
