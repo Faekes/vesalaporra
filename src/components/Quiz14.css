@@ -52,6 +52,18 @@
 .q14-rank{gap:9px;border-radius:9px;transition:background .25s;padding:10px 7px}
 .q14-rank> b{font-size:13px;color:#f9d87e;width:20px;text-align:center}
 .q14-rank .q14-player{font-size:13px}
+.q14-rank-crowns{
+  display:flex;
+  flex-wrap:nowrap;
+  width:max-content;
+  max-width:100%;
+  margin-top:3px;
+  overflow-x:auto;
+  scrollbar-width:thin;
+  font-size:11px;
+  line-height:15px;
+}
+.q14-rank-crowns > span{flex:0 0 14px;text-align:center}
 .q14-rank strong{font-size:17px}
 .q14-photo img{width:35px;height:35px}
 .q14-finish .q14-zoom small{display:block;font-size:16px;color:#e2d1a4}
