@@ -134,7 +134,7 @@ export default function Quiz14({userId,displayName,avatarUrl,renderOpponentBadge
  <div className="q14-ranking-tabs" role="group" aria-label="Classificació del quiz">
  {[["jornada","Jornada"],["general","General"]].map(([value,label])=><button key={value} type="button" aria-pressed={rankingView===value} onClick={()=>setRankingView(value)}>{label}</button>)}
  </div>
- {general?<div className="q14-history"><div><strong className="q14-history-title">General del quiz*</strong><small>MITJANA DE PUNTS PER QUIZ PARTICIPAT</small></div></div>:historyNav}
+ {general?<div className="q14-history"><div><strong className="q14-history-title">General del quiz*</strong><small>CORONES · DESEMPAT PER MITJANA</small></div></div>:historyNav}
  <div className="q14-leader-heading"><div><span className="q14-eyebrow">LA LLIGA DEL CONEIXEMENT</span><h3>🏆 CLASSIFICACIÓ</h3></div><span className="q14-live">{!general&&selected?.closed_at?"👑 FINAL":<><i/> EN DIRECTE</>}</span></div>
  <div className="q14-statrow"><div><strong>{participants}</strong><span>PARTICIPANTS</span></div><div><strong>{general?editions.length:finished}</strong><span>{general?"EDICIONS":"FINALITZATS"}</span></div></div>
  {displayedRanking.length===0?<div className="q14-empty"><div className="q14-empty-trophy">🏆</div><strong>El podi t’espera</strong><p>{general?"Encara no hi ha participants amb 3 quiz completats.":"Encara no hi ha partides registrades en aquesta edició. Sigues el primer a deixar-hi la teva marca!"}</p></div>:displayedRanking.map((player, index) => {
