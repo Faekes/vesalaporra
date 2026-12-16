@@ -20,11 +20,17 @@ export function program(d,scope){
    const groups=pages(winners,3)
    groups.forEach((rows,i)=>add(k,title,rows,[sub,groups.length>1?(i+1)+' / '+groups.length:''].filter(Boolean).join('   ·   ')))
  }
- const awards='Premis individuals'
+ function top3(section,title,f,unit,label){
+   const sorted=rank.filter(u=>f(u)>0).sort((a,b)=>f(b)-f(a)||a.rank-b.rank)
+   const tied=sorted.slice(0,3).some((u,i)=>f(u)===f(sorted[i+1]||{}))
+   const rows=sorted.slice(0,3).map((u,i)=>({...u,place:i+1,value:num(f(u))+' '+unit}))
+   if(rows.length)add(section,title,rows,label+(tied?'   ·   Desempat per classificació':''),'podium',7)
+ }
+ const awards='TOP 3 · Especialitats'
  for(const [key,label,unit] of [['xi','Lotto Flick · Alineadors','pts'],['res','Els millors pronosticadors','pts'],['lot','El protagonista','pts'],['hits','Marcadors exactes','encerts'],['perfect','Onzes perfectes','onzes'],['quiz','Reis del Quiz','corones']])
-   award(awards,label,u=>u[key],unit)
- award(awards,'Col·leccionistes',u=>sum(Object.keys(medalNames),k=>u.medals?.[k]),'xapes')
- for(const [id,title] of Object.entries(medalNames))award('Medalles',title,u=>u.medals?.[id],'×',rank,1,'Rècord de la competició')
+   top3(awards,label,u=>u[key],unit,({xi:'Punts acumulats amb els onzes',res:'Punts acumulats amb els resultats',lot:'Punts acumulats amb el protagonista',hits:'Resultats exactes',perfect:'Onze titular encertat',quiz:'Quizos guanyats'})[key])
+ top3(awards,'Col·leccionistes',u=>sum(Object.keys(medalNames),k=>u.medals?.[k]),'xapes','Medalles de la competició')
+ for(const [id,title] of Object.entries(medalNames))top3('TOP 3 · Medalles',title,u=>u.medals?.[id],'×','Xapes guanyades')
  for(const [key,title,unit] of [['best','La jornada d’or','pts'],['jump','El míssil','llocs'],['gain','La remuntada','llocs'],['almost','A un gol','cops'],['zeros','Ni un titular','cops'],['optimism','L’optimista','gols'],['defeats','El pessimista','derrotes']])
  award('Premis curiosos',title,u=>u[key],unit,rank,1,({gain:'Des de mitja competició',jump:'En una jornada',optimism:'Gols pronosticats al Barça',zeros:'Zero encerts amb onze complet',almost:'Amb el signe encertat',defeats:'Derrotes pronosticades al Barça'})[key])
  award('Premis curiosos','La patacada',u=>-u.gain,'llocs',rank,1,'Posicions perdudes des de mitja competició')
@@ -64,8 +70,13 @@ export function paint(canvas,model,key,time,images=new Map()){
  function face(u,x,y,r,c){
  ctx.save();ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.clip();ctx.fillStyle=c;ctx.fillRect(x-r,y-r,2*r,2*r)
  const img=images.get(u.pic)
- if(img){const side=Math.min(img.width,img.height);ctx.drawImage(img,(img.width-side)/2,(img.height-side)/2,side,side,x-r,y-r,2*r,2*r)}
- else txt(u.name.trim().slice(0,2).toUpperCase(),x,y+1,r*.84,ink,r*1.65,'center')
+ if(img){const side=Math.min(img.naturalWidth||img.width,img.naturalHeight||img.height);ctx.drawImage(img,(img.width-side)/2,(img.height-side)/2,side,side,x-r,y-r,2*r,2*r)}
+ else {
+ const bg=ctx.createLinearGradient(x-r,y-r,x+r,y+r);bg.addColorStop(0,'#233d99');bg.addColorStop(1,'#8d123f')
+ rect(x-r,y-r,r*2,r*2,bg)
+ txt(u.name.trim().split(/\s+/).slice(0,2).map(w=>[...w][0]).join('').toUpperCase(),x,y+1,r*.72,'#fff2a0',r*1.6,'center')
+ }
+ ctx.beginPath();ctx.arc(x,y,r-1,0,Math.PI*2);ctx.strokeStyle='#f4d04bb8';ctx.lineWidth=2;ctx.stroke()
  ctx.restore()}
  const bg=ctx.createLinearGradient(0,0,900,1350);bg.addColorStop(0,trailer?'#112e2c':'#152b60');bg.addColorStop(.58,'#060e22');bg.addColorStop(1,trailer?'#113530':'#420d32')
  rect(0,0,1080,1350,bg)
@@ -90,7 +101,7 @@ export function paint(canvas,model,key,time,images=new Map()){
  rect(40,y-23,1000,46,b===0?'#4c4027':'#142644',10)
  const x=473+405*pts/Math.max(1,(old[0]?.[1]||rows[0]?.[1]||0)*(1-mix)+(rows[0]?.[1]||0)*mix)
  rect(464,y-9,Math.max(x-464,1),18,b===0?accent:b%2?'#2674de':'#df3465',9)
- face(u,x,y,21,b===0?accent:'#91c8ff')
+ face(u,x,y,23,b===0?accent:'#91c8ff')
  txt((b<0?a:b)+1,80,y+1,28,c,53,'center');txt(u.name,124,y,26,c,239)
  const change=b<0?-1:a-b
  txt(b<0?'↓':!sub?'':a<0?'NOU':change>0?'▲'+change:change<0?'▼'+(-change):'·',441,y,20,change<0&&a>=0?'#ff8ca3':cyan,70,'right')
@@ -108,7 +119,23 @@ export function paint(canvas,model,key,time,images=new Map()){
  }else{
  txt(title,46,282,76,white,980)
  txt(sub,50,367,31,muted,975)
- if(type==='award'){
+ if(type==='podium'){
+ for(let i=0;i<55;i++)rect((217*i+time*11)%1080,(127*i+time*(48+i%19))%1350,5,12,[accent+'66','#f7337455','#328dff77'][i%3])
+ rows.forEach((u,i)=>{
+  const c=[accent,'#d7e6ff','#ffae7a'][i],x=[540,206,874][i],anim=ease(Math.max(0,Math.min(1,(t-(2-i)*.54)/.7)))
+  const y=[610,756,832][i]+(1-anim)*180,r=i===0?151:123
+  ctx.save();ctx.globalAlpha=anim
+  const grad=ctx.createLinearGradient(0,y,0,1240);grad.addColorStop(0,i===0?'#523d21':'#213963');grad.addColorStop(1,'#0e1b34')
+  rect(x-155,y+28,310,Math.max(1,1190-y),grad,26)
+  ctx.beginPath();ctx.arc(x,y,r+7,0,Math.PI*2);ctx.fillStyle=c;ctx.fill()
+  face(u,x,y,r,c)
+  rect(x-39,y+r-32,78,61,c,16);txt(i+1,x,y+r,41,ink,65,'center')
+  txt(u.name,x,y+r+86,37,white,286,'center')
+  txt(u.value,x,y+r+159,43,c,284,'center')
+  rect(x-128,1197,256,5,c,2)
+  ctx.restore()
+ })
+ }else if(type==='award'){
  for(let i=0;i<76;i++)rect((217*i+time*12)%1080,(127*i+time*(47+i%20))%1350,5,12,[accent+'66','#f7337455','#328dff77'][i%3])
  rows.forEach((u,i)=>{
  const y=520+i*243+(3-rows.length)*92, c=[accent,'#c8dbff','#ffad7d'][u.place-1]||white

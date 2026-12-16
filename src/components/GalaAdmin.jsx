@@ -9,10 +9,17 @@ function download(blob,name){
  link.href=URL.createObjectURL(blob);link.download=name;document.body.appendChild(link);link.click();link.remove()
  setTimeout(()=>URL.revokeObjectURL(link.href),60000)
 }
-function photo(url){
+async function photo(url){
+ const local='/.netlify/functions/gala-avatar?src='+encodeURIComponent(url)
+ if(url.startsWith('https://disqus.com/'))return readImage(local)
+ const direct=await readImage(url)
+ if(direct)return direct
+ return readImage(url.startsWith('https://hzddzukqipgigdixoltx.supabase.co/')?url:local)
+}
+function readImage(url){
  return new Promise(resolve=>{
   const img=new Image()
-  const timer=setTimeout(()=>resolve(null),5500)
+  const timer=setTimeout(()=>resolve(null),18000)
   img.crossOrigin='anonymous';img.referrerPolicy='no-referrer'
   img.onload=()=>{clearTimeout(timer);resolve(img)}
   img.onerror=()=>{clearTimeout(timer);resolve(null)}
@@ -57,10 +64,17 @@ export default function GalaAdmin(){
    const urls=[...new Set(roster.map(u=>u?.pic).filter(url=>/^https:\/\//.test(url)))]
    const pics=new Map()
    setMessage('Preparant els avatars i els cromos…')
-   await Promise.all(urls.map(async url=>{const img=await photo(url);if(img)pics.set(url,img)}))
+   let cursor=0
+   await Promise.all(Array.from({length:10},async()=>{
+    while(cursor<urls.length&&id===request.current){
+     const url=urls[cursor++],img=await photo(url)
+     if(img)pics.set(url,img)
+     if(id===request.current)setMessage('Avatars i cromos · '+pics.size+' / '+urls.length)
+    }
+   }))
    if(id!==request.current)return
    images.current=pics;setTime(0);setKey('Cursa TOP 20');setModel(result)
-   setMessage(d.games.length+' de '+d.pool+' partits puntuats · '+d.count+' participants · '+(d.closed?'Classificació tancada':'Classificació provisional')+(result.openNotes?' · Notes obertes fins al '+new Date(d.until).toLocaleString('ca-ES'):'')+(urls.length>pics.size?' · '+(urls.length-pics.size)+' imatges amb inicials':''))
+   setMessage(d.games.length+' de '+d.pool+' partits puntuats · '+d.count+' participants · '+(d.closed?'Classificació tancada':'Classificació provisional')+(result.openNotes?' · Notes obertes fins al '+new Date(d.until).toLocaleString('ca-ES'):'')+(urls.length>pics.size?' · Sense foto disponible: '+[...new Set(roster.filter(u=>u?.pic&&!pics.has(u.pic)).map(u=>u.name))].join(', '):''))
   }catch(e){if(id===request.current)setMessage('No s’ha pogut preparar la gala. '+e.message)}
   finally{if(id===request.current)setLoading(false)}
  }
@@ -124,10 +138,10 @@ export default function GalaAdmin(){
  <label><input disabled={!!mode} type="checkbox" checked={music} onChange={e=>setMusic(e.target.checked)}/> Música original i efectes</label>
  {mode?<button type="button" onClick={()=>stop()}>{mode==='Exportant'?'Cancel·lar exportació':'Pausa'}</button>:<div className="vp-gala-menu">
  <button type="button" onClick={()=>start(false)}>Reproduir</button>
- <button type="button" onClick={()=>{const at=duration(list.slice(0,current))+2;setTime(at);paint(canvas.current,model,key,at,images.current);canvas.current.toBlob(b=>download(b,base+'-'+(current+1)+'.png'))}}>Cartell PNG</button>
+ <button type="button" onClick={()=>{const at=duration(list.slice(0,current))+Math.min(3,list[current].secs-.05);setTime(at);paint(canvas.current,model,key,at,images.current);canvas.current.toBlob(b=>download(b,base+'-'+(current+1)+'.png'))}}>Cartell PNG</button>
  <button type="button" disabled={!format} onClick={()=>start(true)}>{!format?'Vídeo no compatible':format.includes('mp4')?'Descarregar MP4':'Descarregar WebM'}</button></div>}
  <p>El vídeo es genera al dispositiu en temps real. Mantén la pestanya visible fins que acabi. La descàrrega no publica res.</p>
- <p>Els premis de la porra segueixen la classificació oficial. Els empats comparteixen lloc. Les Notes inclouen tota la temporada, sense mínim de vots.</p>
+ <p>Els premis de la porra segueixen la classificació oficial. Al TOP 3 d’especialitats i medalles, els empats es resolen per la classificació de la competició. Les Notes inclouen tota la temporada, sense mínim de vots.</p>
  </div></div>
  <details><summary>Estadístiques i notes de temporada · {model.players.length} jugadors</summary>
  <div style={{overflowX:'auto'}}><table><thead><tr>{['Jugador','PJ','Titular','Suplent','Gols','Assist.','MVP','Vots','Nota'].map(x=><th key={x}>{x}</th>)}</tr></thead>
