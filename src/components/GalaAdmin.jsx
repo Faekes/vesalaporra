@@ -2,6 +2,7 @@ import React,{useEffect,useRef,useState} from 'react'
 import {supabase} from '../lib/supabaseClient'
 import {scopes,program,duration,paint,soundtrack} from './GalaCore.mjs'
 import './GalaAdmin.css'
+import jimAvatar from './gala-jim.webp'
 
 function download(blob,name){
  if(!blob)return
@@ -10,6 +11,8 @@ function download(blob,name){
  setTimeout(()=>URL.revokeObjectURL(link.href),60000)
 }
 async function photo(url){
+ // Use the supplied portrait only for Jim’s expired Twitter image.
+ if(url==='https://pbs.twimg.com/profile_images/2076591796298158080/b738gY1e_normal.jpg')return readImage(jimAvatar)
  const local='/.netlify/functions/gala-avatar?src='+encodeURIComponent(url)
  if(url.startsWith('https://disqus.com/'))return readImage(local)
  const direct=await readImage(url)
@@ -200,7 +203,7 @@ export default function GalaAdmin(){
  <label>Àudio del dispositiu<input type="file" accept="audio/*" disabled={!!mode} onChange={e=>{setTrack(e.target.files?.[0]||null);setOffset(0);setSpeed(1)}}/></label>
  {track?<><label>Velocitat · {speed.toFixed(2)}×<input type="range" min=".75" max="1.5" step=".01" disabled={!!mode} value={speed} onChange={e=>setSpeed(+e.target.value)}/></label>
  <label>Inici en segons <input type="number" min="0" step=".1" value={offset} disabled={!!mode} onChange={e=>setOffset(Math.max(0,+e.target.value||0))}/></label>
- <p>Si la pista s’acaba, es repetirà des del punt escollit. L’àudio es queda al dispositiu.</p></>:<p>El fitxer exportat no inclourà música fins que triïs una pista del dispositiu.</p>}
+ <p>Si la pista s’acaba, es repetirà des del punt escollit. L’àudio es queda al dispositiu.</p></>:<p>El vídeo s’exporta sense música fins que triïs un fitxer d’àudio. <a style={{color:'#ffda72'}} href="https://music.apple.com/es/album/golden-brown/696838485?i=696838901" target="_blank" rel="noreferrer">Golden Brown · The Stranglers a Apple</a></p>}
  </details>
  {missing.map(u=><label key={u.pic}>Recuperar foto de {u.name} per a aquesta sessió
  <input type="file" accept="image/png,image/jpeg,image/webp" disabled={!!mode} onChange={async e=>{
