@@ -14,6 +14,7 @@ export function program(d,scope){
  games.forEach((g,i)=>add('Cursa TOP 20',fixture(g),g.top||[],i,'race',i>=games.length-3?5:3.75))
  const headline=d.closed?'Podi final':'Podi provisional'
  for(const k of ['Cursa TOP 20','Podi'])add(k,headline,podium,fixture(last),'award',7)
+ if(podium.length)for(const k of ['Cursa TOP 20','Podi'])add(k,d.closed?({apertura:'Campió de l’Apertura',clausura:'Campió del Clausura',general:'Campió de temporada'})[scope]:'Líder provisional',podium.slice(0,1),'','champion',10)
  function award(k,title,f,unit,source=rank,places=3,sub=''){
    const sorted=source.map(u=>({...u,v:f(u)})).filter(u=>u.v>0).sort((a,b)=>b.v-a.v)
    const winners=sorted.map((u,i)=>({...u,place:sorted.findIndex(w=>w.v===u.v)+1,value:num(u.v)+' '+unit})).filter(u=>u.place<=places)
@@ -87,7 +88,76 @@ export function paint(canvas,model,key,time,images=new Map()){
  rect(0,0,540,12,'#246cff');rect(540,0,540,12,'#d91b56')
  txt('V E S A L A P O R R A',48,59,25,white,410)
  txt(scopes[model.scope].toUpperCase()+'   /   26–27',1032,59,25,accent,480,'right')
- if(race){
+ if(type==='champion'){
+ const hero=rows[0],pi=Math.PI,ta=pi*2
+ const pulse=ease(Math.min(1,t/1.1))
+ const rand=n=>{const x=Math.sin(91.345*n+1.23)*47231;return x-Math.floor(x)}
+ const shine=ctx.createRadialGradient(540,611,35,540,611,660)
+ shine.addColorStop(0,'#e3972877');shine.addColorStop(.52,'#80234d55');shine.addColorStop(1,'#29162000')
+ rect(0,90,1080,1170,shine)
+ function line(a,b,x,y,width,color){
+ ctx.beginPath();ctx.moveTo(a,b);ctx.lineTo(x,y);ctx.lineWidth=width;ctx.strokeStyle=color;ctx.stroke()
+ }
+ ctx.save();ctx.globalCompositeOperation='lighter'
+ for(let i=0;i<17;i++){
+ const age=t-.64-i*.54, x=i%2?804+rand(i+8)*189:66+rand(i+8)*206,y=154+rand(i+3)*548
+ if(age<-.64||age>1.92)continue
+ if(age<0){const ly=y+930*age*age*2.35;line(x,ly,x,ly+110,3,'#ffb943');rect(x-3,ly-3,6,9,white);continue}
+ const color=['#ffcb51','#4185ff','#ff3567','#ffe99e','#4ebcff'][i%5]
+ const reach=140+rand(i*71)*160
+ for(let j=0;j<68;j++){
+ const a=ta*j/68+rand(i*31+j)*.11,v=reach*(.42+.69*rand(i*68+j))
+ const dx=Math.cos(a)*v,dy=Math.sin(a)*v,k=1-Math.exp(-2.2*age),prev=1-Math.exp(-2.2*Math.max(0,age-.095))
+ ctx.globalAlpha=Math.max(0,1-age/1.92)*(.55+.45*Math.cos(21*age+j)**2)
+ const px=x+k*dx,py=y+k*dy+83*age*age
+ line(x+prev*dx,y+prev*dy+83*(age-.095)**2,px,py,2.4,color)
+ rect(px-1.6,py-1.6,3.2,3.2,'#fff6b8')
+ }
+ }
+ ctx.restore()
+ ctx.save();ctx.translate(540,747+(1-pulse)*240);ctx.scale(.72+.28*pulse,.72+.28*pulse)
+ function metal(w){
+ const g=ctx.createLinearGradient(-w,0,w,0)
+ ;['#8f4006','#ffd873','#fff7cc','#e89d27','#a75307','#ffe388','#fffcde','#d9911c','#8b4106'].forEach((col,i)=>g.addColorStop(i/8,col))
+ return g}
+ function fill(color){ctx.fillStyle=color;ctx.fill()}
+ function ellipse(y,w,h,color){ctx.beginPath();ctx.ellipse(0,y,w,h,0,0,ta);fill(color)}
+ for(const dir of [-1,1]){
+ ctx.save();ctx.scale(dir,1)
+ for(const [width,col] of [[37,'#763808'],[30,metal(333)],[5,'#fff3b7']]){
+ ctx.beginPath();ctx.moveTo(184,-148);ctx.bezierCurveTo(407,-264,369,29,116,46);ctx.lineWidth=width;ctx.strokeStyle=col;ctx.stroke()
+ }
+ for(let j=0;j<2;j++){
+ const x=269+29*j,swing=13*Math.sin(t*3+j)
+ ctx.beginPath();ctx.moveTo(x,-168);ctx.bezierCurveTo(x-3,-82,x+97+swing,6,x+69+swing,162-j*26)
+ ctx.lineTo(x+89+swing,142-j*26);ctx.lineTo(x+105+swing,166-j*26);ctx.bezierCurveTo(x+123+swing,30,x+35,-61,x+31,-168);ctx.closePath()
+ fill(j?'#ce164a':'#226af2')
+ }
+ ctx.restore()
+ }
+ rect(-140,163,280,62,'#090d1c',9);rect(-141,166,282,7,metal(141),3);rect(-156,218,312,9,metal(156),4)
+ rect(-84,181,168,29,metal(84),4);txt('V E S A L A P O R R A',0,196,13,ink,145,'center')
+ ctx.beginPath();ctx.moveTo(-225,-161);ctx.bezierCurveTo(-207,79,-34,24,-33,93);ctx.quadraticCurveTo(-35,146,-114,154);ctx.lineTo(114,154);ctx.quadraticCurveTo(35,146,33,93);ctx.bezierCurveTo(34,24,207,79,225,-161);ctx.closePath();fill(metal(225))
+ ellipse(-160,226,28,'#ffedaa');ellipse(-161,213,18,'#8e410b')
+ rect(-118,150,236,16,metal(118),7);rect(-56,88,112,17,metal(56),8)
+ txt('1',0,-43,92,'#743603',136,'center');txt('1',-2,-46,92,'#fff0ad',136,'center')
+ ctx.restore()
+ ctx.save();ctx.globalAlpha=pulse
+ rect(207,106,666,76,'#07152eeb',38)
+ txt(title.toUpperCase(),540,146,44,gold,610,'center')
+ const r=160+6*Math.sin(t*2.8)
+ ctx.beginPath();ctx.arc(540,383,r+10,0,ta);fill('#ffdc71')
+ face(hero,540,383,r,accent)
+ rect(79,1005,922,224,'#09162de8',38)
+ txt(hero.name,540,1083,83,white,851,'center')
+ txt(hero.value,540,1177,47,gold,805,'center')
+ ctx.restore()
+ for(let j=0;j<90;j++){
+ const y=((rand(j+500)*1560+166*t)%1560)-100,x=rand(j+300)*1080+Math.sin(j+t*3)*58
+ if((x>259&&x<821)||y<101||y>1245)continue
+ ctx.save();ctx.translate(x,y);ctx.rotate(j+2*t);rect(-4,-9,8*Math.cos(t*4+j),18,[gold,'#247fff','#f42355'][j%3]);ctx.restore()
+ }
+ }else if(race){
  const g=model.games[sub],old=model.games[sub-1]?.top||[],mix=ease(Math.min(1,t/1.35))
  txt(title,48,128,50,white,727);txt('J '+String(g.j).padStart(2,'0')+' / '+model.games.length,1032,128,32,accent,230,'right')
  rect(48,177,984,5,'#304363');rect(48,177,984*(sub+Math.min(1,t/card.secs))/model.games.length,5,accent)
@@ -164,27 +234,27 @@ export function paint(canvas,model,key,time,images=new Map()){
  return index
 }
 
-// Original instrumental loop, with a cue at each scene change.
+// Procedural stadium cues and firework bursts, independent of the selected song.
 export function soundtrack(list,rate=44100){
- const total=duration(list),buf=new Float32Array(Math.ceil(total*rate)),beat=60/144
- function hit(at,len,freq,amp,kind){
- const n=Math.min(Math.floor(rate*len),buf.length-Math.floor(at*rate)),start=Math.floor(at*rate)
- let seed=127
- for(let i=0;i<n;i++){
- const t=i/rate,x=6.283185*freq*t
- const wave=kind===1?Math.sin(x+11*(1-Math.exp(-45*t))):kind===2?((seed=seed*16807%2147483647)/1073741824-1):Math.sin(x)+.34*Math.sin(2*x)+.16*Math.sin(3*x)
- buf[start+i]+=amp*wave*Math.min(1,t*280)*Math.exp(-5*t/len)*Math.min(1,(total-at-t)*2)
- }}
- for(let j=0;j*beat/2<total;j++){
- const t=j*beat/2,k=j%8,root=[50,46,53,48,50,46,43,45][Math.floor(j/8)%8]
- const f=m=>440*2**((m-69)/12),third=[50,43].includes(root)?3:4
- if(k%2===0)hit(t,.33,49,.33,1)
- if(k===2||k===6)hit(t,.18,0,.13,2)
- if(k%2)hit(t,.09,0,.07,2)
- if(k===0||k===3||k===5)hit(t,.61,f(root-12),.19)
- hit(t,.41,f(root+[0,7,12,third+12,7,12,19,7][k]+(Math.floor(j/32)%2?12:0)),.11)
+ const total=duration(list),buf=new Float32Array(Math.ceil(total*rate))
+ let seed=79
+ const noise=()=>((seed=seed*16807%2147483647)/1073741824-1)
+ function burst(at,length,loud,kind){
+  const start=Math.floor(rate*at)
+  let low=0,mid=0
+  for(let i=0;i<length*rate&&i+start<buf.length;i++){
+   const t=i/rate,v=t/length,x=noise()
+   low+=.032*(x-low);mid+=.26*(x-mid)
+   const wave=kind===0?(2*low+.27*mid)*Math.sin(Math.PI*v)**3:kind===1?Math.sin(6.283*t*(690+630*t))*Math.sin(Math.PI*v)**2*.12:kind===2?(low*3.1+Math.sin(320*t+7*(1-Math.exp(-60*t)))*.52)*Math.exp(-5*v)+mid*.25*Math.exp(-2*v):mid*(noise()>.992?.8:.1)*(1-v)
+   buf[start+i]+=loud*wave*Math.min(1,i/180)*Math.min(1,(buf.length-start-i)/7500)
+  }
  }
- let t=0
- for(const c of list){hit(t,.68,880,.084);hit(t+.11,.7,1320,.06);t+=c.secs}
+ let start=0
+ for(const card of list){
+  if(card.type==='champion'){
+   for(let i=0;i<17;i++){const t=start+i*.54;burst(t,.64,.27,1);burst(t+.64,1.3,.28,2);burst(t+.79,1.3,.5,3)}
+  }else burst(start,.78,.28,0)
+  start+=card.secs
+ }
  return buf
 }

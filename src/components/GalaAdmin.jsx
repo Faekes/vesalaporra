@@ -14,7 +14,14 @@ async function photo(url){
  if(url.startsWith('https://disqus.com/'))return readImage(local)
  const direct=await readImage(url)
  if(direct)return direct
- return readImage(url.startsWith('https://hzddzukqipgigdixoltx.supabase.co/')?url:local)
+ const retry=await readImage(url.startsWith('https://hzddzukqipgigdixoltx.supabase.co/')?url:local)
+ if(retry)return retry
+ try{
+  const cached=await fetch(url,{cache:'force-cache',credentials:'omit',referrerPolicy:'no-referrer'})
+  if(!cached.ok)return null
+  const src=URL.createObjectURL(await cached.blob())
+  try{return await readImage(src)}finally{URL.revokeObjectURL(src)}
+ }catch{return null}
 }
 function readImage(url){
  return new Promise(resolve=>{
@@ -28,9 +35,43 @@ function readImage(url){
 }
 const formats=['video/mp4;codecs=avc1.420028,mp4a.40.2','video/mp4','video/webm;codecs=vp9,opus','video/webm']
 const format=formats.find(t=>window.MediaRecorder?.isTypeSupported(t))
+function OriginalPreview({onTime,limit}){
+ const mount=useRef(null),[error,setError]=useState(false)
+ useEffect(()=>{
+  let alive=true,player,frame,clock,timeout
+  const fail=()=>{if(alive)setError(true)}
+  const host=mount.current,slot=document.createElement('div')
+  host.appendChild(slot)
+  function tick(){
+   if(!alive||!player?.getCurrentTime)return
+   const at=player.getCurrentTime()
+   onTime(Math.max(0,Math.min(limit,at)))
+   if(at>=limit){player.pauseVideo();return}
+   frame=requestAnimationFrame(tick)
+  }
+  function load(){
+   if(!alive||!window.YT?.Player)return
+   clearInterval(clock)
+   player=new window.YT.Player(slot,{width:'100%',height:225,videoId:'W2o_HupXq1g',playerVars:{playsinline:1,origin:window.location.origin},events:{
+    onReady:()=>clearTimeout(timeout),onError:fail,
+    onStateChange:e=>{if(!alive)return;cancelAnimationFrame(frame);if(e.data===1)tick()}
+   }})
+  }
+  if(!window.YT?.Player&&!document.querySelector('script[src="https://www.youtube.com/iframe_api"]')){
+   const script=document.createElement('script');script.src='https://www.youtube.com/iframe_api'
+   script.async=true;document.head.appendChild(script)
+  }
+  timeout=setTimeout(fail,18000);clock=setInterval(load,200);load()
+  return ()=>{alive=false;clearInterval(clock);clearTimeout(timeout);cancelAnimationFrame(frame);player?.destroy?.();host.replaceChildren()}
+ },[limit,onTime])
+ return <div><p>Prem ▶ al reproductor de YouTube per veure la cursa amb Golden Brown de The Stranglers a velocitat normal. La pista de YouTube només sona durant la previsualització.</p>
+ <div ref={mount}/>{error&&<p>No s’ha pogut obrir el reproductor. <a style={{color:'#ffda72'}} href="https://www.youtube.com/watch?v=W2o_HupXq1g" target="_blank" rel="noreferrer">Escoltar la gravació oficial</a></p>}</div>
+}
 export default function GalaAdmin(){
  const [scope,setScope]=useState('apertura'),[model,setModel]=useState(null),[key,setKey]=useState('Cursa TOP 20')
  const [message,setMessage]=useState(''),[loading,setLoading]=useState(false),[time,setTime]=useState(0),[mode,setMode]=useState(''),[music,setMusic]=useState(true)
+ const [online,setOnline]=useState(false)
+ const [track,setTrack]=useState(null),[speed,setSpeed]=useState(1),[offset,setOffset]=useState(0),[missing,setMissing]=useState([])
  const canvas=useRef(),images=useRef(new Map()),active=useRef(null),request=useRef(0)
  const list=model?.series[key]||[],len=duration(list)
  const base='VP-'+scope+'-'+key.replaceAll(' ','-')
@@ -51,7 +92,7 @@ export default function GalaAdmin(){
  },[model,key,time])
  async function refresh(next){
   const id=++request.current
-  setLoading(true);setScope(next);setModel(null);setMessage('Carregant classificacions i notes…')
+  setOnline(false);setLoading(true);setScope(next);setModel(null);setMessage('Carregant classificacions i notes…')
   try{
    const {data:d,error}=await supabase.rpc('vesalaporra_admin_gala_2627',{p_scope:next})
    if(id!==request.current)return
@@ -73,29 +114,39 @@ export default function GalaAdmin(){
     }
    }))
    if(id!==request.current)return
-   images.current=pics;setTime(0);setKey('Cursa TOP 20');setModel(result)
-   setMessage(d.games.length+' de '+d.pool+' partits puntuats · '+d.count+' participants · '+(d.closed?'Classificació tancada':'Classificació provisional')+(result.openNotes?' · Notes obertes fins al '+new Date(d.until).toLocaleString('ca-ES'):'')+(urls.length>pics.size?' · Sense foto disponible: '+[...new Set(roster.filter(u=>u?.pic&&!pics.has(u.pic)).map(u=>u.name))].join(', '):''))
+   setMissing([...new Map(roster.filter(u=>u?.pic&&!pics.has(u.pic)).map(u=>[u.pic,u])).values()]);images.current=pics;setTime(0);setKey('Cursa TOP 20');setModel(result)
+   setMessage(d.games.length+' de '+d.pool+' partits puntuats · '+d.count+' participants · '+(d.closed?'Classificació tancada':'Classificació provisional')+(result.openNotes?' · Notes obertes fins al '+new Date(d.until).toLocaleString('ca-ES'):''))
   }catch(e){if(id===request.current)setMessage('No s’ha pogut preparar la gala. '+e.message)}
   finally{if(id===request.current)setLoading(false)}
  }
  useEffect(()=>{refresh('apertura')},[])
  async function start(record){
-  const job={};active.current=job
+  setOnline(false);const job={};active.current=job
   setMode(record?'Exportant':'Reproduint')
   try{
    const c=canvas.current,from=record||time>=len-.05?0:time
    paint(c,model,key,from,images.current)
-   let destination,src
-   if(music){
+   let destination,src,song,level
+   if(music||track){
     const audio=job.audio=new AudioContext()
     await audio.resume()
     if(active.current!==job)return
-    const samples=soundtrack(list)
-    const buf=audio.createBuffer(1,samples.length,44100)
-    buf.copyToChannel(samples,0)
-    src=audio.createBufferSource();src.buffer=buf
     destination=record?audio.createMediaStreamDestination():audio.destination
-    src.connect(destination)
+    if(track){
+     const decoded=await audio.decodeAudioData(await track.arrayBuffer())
+     if(active.current!==job)return
+     if(offset>=decoded.duration)throw Error('El punt d’inici supera la durada de la cançó.')
+     song=audio.createBufferSource();song.buffer=decoded;song.playbackRate.value=speed
+     song.loop=true;song.loopStart=offset;song.loopEnd=decoded.duration
+     level=audio.createGain();song.connect(level);level.connect(destination)
+    }
+    if(music){
+     const samples=soundtrack(list)
+     const buf=audio.createBuffer(1,samples.length,44100)
+     buf.copyToChannel(samples,0)
+     src=audio.createBufferSource();src.buffer=buf
+     src.connect(destination)
+    }
    }
    if(record){
     const stream=job.stream=c.captureStream(30)
@@ -106,6 +157,13 @@ export default function GalaAdmin(){
     rec.onerror=()=>{if(active.current===job){stop();setMessage('Error de vídeo. Prova un altre navegador o desactiva la música.')}}
     rec.onstop=()=>{if(!job.cancel&&chunks.length)download(new Blob(chunks,{type:format}),base+(format.includes('mp4')?'.mp4':'.webm'))}
     rec.start(1000)
+   }
+   if(song){
+    const now=job.audio.currentTime
+    level.gain.setValueAtTime(.8,now)
+    level.gain.setValueAtTime(.8,now+Math.max(0,len-from-1.6))
+    level.gain.linearRampToValueAtTime(0,now+len-from)
+    song.start(now,offset+(from*speed)%(song.buffer.duration-offset))
    }
    src?.start(0,from)
    const begin=performance.now()
@@ -133,9 +191,26 @@ export default function GalaAdmin(){
  <input aria-label="Temps" type="range" min="0" max={len} step=".05" value={time} disabled={!!mode} onChange={e=>setTime(+e.target.value)}/>
  <p>{mode} {Math.floor(time)} / {Math.ceil(len)} s · {current+1} de {list.length}</p>
  </div><div>
- <div className="vp-gala-menu">{Object.keys(model.series).map(k=><button type="button" disabled={!!mode} aria-pressed={key===k} key={k} onClick={()=>{setKey(k);setTime(0)}}>{k}</button>)}</div>
+ <div className="vp-gala-menu">{Object.keys(model.series).map(k=><button type="button" disabled={!!mode} aria-pressed={key===k} key={k} onClick={()=>{setOnline(false);setKey(k);setTime(0)}}>{k}</button>)}</div>
+ {key==='Cursa TOP 20'&&!mode&&<div style={{margin:'16px 0'}}><button type="button" aria-pressed={online} onClick={()=>{setTime(0);setOnline(!online)}}>{online?'Tancar YouTube':'Prova amb Golden Brown · The Stranglers'}</button>
+ {online&&<OriginalPreview limit={len} onTime={setTime}/>}</div>}
  <select aria-label="Escena" value={current} disabled={!!mode} onChange={e=>setTime(duration(list.slice(0,+e.target.value))+Math.min(2,list[+e.target.value].secs/2))}>{list.map((c,i)=><option key={i} value={i}>{i+1} · {c.title}</option>)}</select>
- <label><input disabled={!!mode} type="checkbox" checked={music} onChange={e=>setMusic(e.target.checked)}/> Música original i efectes</label>
+ <label><input disabled={!!mode} type="checkbox" checked={music} onChange={e=>setMusic(e.target.checked)}/> Efectes de transició i focs artificials</label>
+ <details open><summary>Cançó del vídeo</summary>
+ <label>Àudio del dispositiu<input type="file" accept="audio/*" disabled={!!mode} onChange={e=>{setTrack(e.target.files?.[0]||null);setOffset(0);setSpeed(1)}}/></label>
+ {track?<><label>Velocitat · {speed.toFixed(2)}×<input type="range" min=".75" max="1.5" step=".01" disabled={!!mode} value={speed} onChange={e=>setSpeed(+e.target.value)}/></label>
+ <label>Inici en segons <input type="number" min="0" step=".1" value={offset} disabled={!!mode} onChange={e=>setOffset(Math.max(0,+e.target.value||0))}/></label>
+ <p>Si la pista s’acaba, es repetirà des del punt escollit. L’àudio es queda al dispositiu.</p></>:<p>El fitxer exportat no inclourà música fins que triïs una pista del dispositiu.</p>}
+ </details>
+ {missing.map(u=><label key={u.pic}>Recuperar foto de {u.name} per a aquesta sessió
+ <input type="file" accept="image/png,image/jpeg,image/webp" disabled={!!mode} onChange={async e=>{
+ const file=e.target.files?.[0];if(!file)return
+ const url=URL.createObjectURL(file)
+ try{const img=await readImage(url);if(!img||active.current)return
+ images.current.set(u.pic,img);setMissing(old=>old.filter(x=>x.pic!==u.pic))
+ if(canvas.current)paint(canvas.current,model,key,time,images.current)
+ }finally{URL.revokeObjectURL(url)}
+ }}/></label>)}
  {mode?<button type="button" onClick={()=>stop()}>{mode==='Exportant'?'Cancel·lar exportació':'Pausa'}</button>:<div className="vp-gala-menu">
  <button type="button" onClick={()=>start(false)}>Reproduir</button>
  <button type="button" onClick={()=>{const at=duration(list.slice(0,current))+Math.min(3,list[current].secs-.05);setTime(at);paint(canvas.current,model,key,at,images.current);canvas.current.toBlob(b=>download(b,base+'-'+(current+1)+'.png'))}}>Cartell PNG</button>
