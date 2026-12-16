@@ -21,7 +21,7 @@ export function program(d,scope){
    groups.forEach((rows,i)=>add(k,title,rows,[sub,groups.length>1?(i+1)+' / '+groups.length:''].filter(Boolean).join('   ·   ')))
  }
  const awards='Premis individuals'
- for(const [key,label,unit] of [['xi','Els millors alineadors','pts'],['res','Els millors pronosticadors','pts'],['lot','Lotto Flick','pts'],['hits','Marcadors exactes','encerts'],['perfect','Onzes perfectes','onzes'],['quiz','Reis del Quiz','corones']])
+ for(const [key,label,unit] of [['xi','Lotto Flick · Alineadors','pts'],['res','Els millors pronosticadors','pts'],['lot','El protagonista','pts'],['hits','Marcadors exactes','encerts'],['perfect','Onzes perfectes','onzes'],['quiz','Reis del Quiz','corones']])
    award(awards,label,u=>u[key],unit)
  award(awards,'Col·leccionistes',u=>sum(Object.keys(medalNames),k=>u.medals?.[k]),'xapes')
  for(const [id,title] of Object.entries(medalNames))award('Medalles',title,u=>u.medals?.[id],'×',rank,1,'Rècord de la competició')
@@ -34,7 +34,7 @@ export function program(d,scope){
  const most=[...games].sort((a,b)=>b.entries-a.entries)[0]
  const facts='En números'
  add(facts,'La comunitat',[['Participants diferents',num(d.count)],['Porres puntuades',totals('entries')],['Onzes complets',totals('xi')],['Partits puntuats',num(games.length)],['Més porres · '+most.name,num(most.entries)]],'','stats',6)
- add(facts,'La punteria',[['Resultats exactes',totals('exacts')],['Onzes perfectes',totals('perfect')],['Encerts de Lotto Flick',totals('hits')],['Líders diferents',num(leaders.size)],['Han passat pel TOP 20',num(new Set(games.flatMap(g=>(g.top||[]).map(r=>r[0]))).size)]],'','stats',6)
+ add(facts,'La punteria',[['Resultats exactes',totals('exacts')],['Onzes perfectes',totals('perfect')],['Encerts del protagonista',totals('hits')],['Líders diferents',num(leaders.size)],['Han passat pel TOP 20',num(new Set(games.flatMap(g=>(g.top||[]).map(r=>r[0]))).size)]],'','stats',6)
  const notes='Les Notes · temporada'
  for(const [field,title,unit] of [['rating_average','Les millors notes','/ 10'],['goals','Golejadors','gols'],['assists','Assistents','assist.'],['mvp','MVP de partit','MVP'],['starts','Titularitats','partits']])
  award(notes,title,p=>p[field],unit,players,3,'Temporada 2026/27')
