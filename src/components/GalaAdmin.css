@@ -12,3 +12,10 @@
 .vp-gala td,.vp-gala th{border-bottom:1px solid #34466c;padding:9px;white-space:nowrap}
 .vp-gala td:last-child,.vp-gala th{color:#ffda72}
 @media(max-width:750px){.vp-gala-grid{grid-template-columns:minmax(0,1fr);gap:4px}.vp-gala button{font-size:13px;padding:10px}}
+
+.vp-films{background:#122846;border-radius:16px;padding:16px;margin-top:16px}
+.vp-films .vp-generate{background:#ffda72;color:#081329}
+.vp-films video{display:block;width:100%;max-height:430px;background:#08152e;margin:12px 0;border-radius:9px}
+.vp-films strong[role=status]{color:#62f3dc}
+.vp-gala .vp-films .vp-gala-head strong{font-size:19px}
+.vp-gala input[type=file]{max-width:100%}

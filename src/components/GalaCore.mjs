@@ -182,8 +182,26 @@ export function paint(canvas,model,key,time,images=new Map()){
  txt(out.length?'Surten  ·  '+out.join('   /   '):g.entries+' porres   ·   '+g.exacts+' resultats exactes',48,1260,24,muted,980)
  }else{
  const anim=ease(Math.min(1,t/.65))
- txt(key.toUpperCase(),50,183,30,accent,940)
- if(type==='title'){
+ txt((card.section||key).toUpperCase(),50,183,30,accent,940)
+ rect(48,1260,984,4,'#29304d')
+ rect(48,1260,984*time/duration(list),4,accent)
+ if(type==='intro'){
+ for(let j=0;j<90;j++){const v=(j*237+time*125)%1440;rect((j*373)%1080,v,5,13,j%2?'#ffcd5988':'#dd275788')}
+ for(const [x,y] of [[315,497],[540,426],[765,497]]){
+ const z=x===540?1.24:1
+ ctx.save();ctx.translate(x,y+30*(1-anim));ctx.scale(z,z)
+ ctx.beginPath();ctx.moveTo(-92,-52);ctx.lineTo(-42,-17);ctx.lineTo(0,-95);ctx.lineTo(42,-17);ctx.lineTo(92,-52);ctx.lineTo(75,35);ctx.lineTo(-75,35);ctx.closePath()
+ ctx.fillStyle=x===540?gold:'#a9c5eb';ctx.fill();rect(-75,47,150,13,ctx.fillStyle,6);ctx.restore()
+ }
+ txt(title,540,714+40*(1-anim),104,white,976,'center')
+ txt('ELS PODIS DE L’APERTURA',540,842,43,gold,970,'center')
+ txt(sub,540,1010,32,white,950,'center')
+ }else if(type==='quizlist'){
+ txt(title,46,282,76,white,980);txt(sub,50,367,31,muted,975)
+ rows.forEach((p,i)=>{let y=475+i*96,x=44+75*(1-ease(Math.max(0,Math.min(1,(t-i*.05)/.45))))
+ rect(x,y-42,992,84,'#142944',13)
+ txt(p.game,x+20,y,26,muted,327);face(p,x+397,y,34,cyan);txt(p.name,x+450,y,27,white,370);txt(p.points+' pts',x+971,y,28,gold,130,'right')})
+ }else if(type==='title'){
  for(let i=0;i<8;i++)for(let j=0;j<3;j++)if((i+j)%2===0)rect(54+i*39,395+j*39,39,39,accent)
  txt(title,50,678+40*(1-anim),110,white,974);txt(sub,54,808,42,accent,954)
  }else{
@@ -202,7 +220,8 @@ export function paint(canvas,model,key,time,images=new Map()){
   rect(x-39,y+r-32,78,61,c,16);txt(i+1,x,y+r,41,ink,65,'center')
   txt(u.name,x,y+r+86,37,white,286,'center')
   txt(u.value,x,y+r+159,43,c,284,'center')
-  rect(x-128,1197,256,5,c,2)
+  if(u.avg)txt('Mitjana '+u.avg.replace('.',','),x,1162,27,muted,270,'center')
+ rect(x-128,1197,256,5,c,2)
   ctx.restore()
  })
  }else if(type==='award'){
@@ -228,7 +247,7 @@ export function paint(canvas,model,key,time,images=new Map()){
  }
  }
  }
- const status=model.scope==='clausura'&&race?'DESEMPATS RECONSTRUÏTS':!model.closed?'PROVISIONAL':key.startsWith('Les Notes')&&model.openNotes?'VOTACIÓ OBERTA':'RESULTATS FINALS'
+ const status=card.provisional|| (model.scope==='clausura'&&race?'DESEMPATS RECONSTRUÏTS':!model.closed?'PROVISIONAL':key.startsWith('Les Notes')&&model.openNotes?'VOTACIÓ OBERTA':'RESULTATS FINALS')
  txt(status,48,1310,21,accent,450);txt('VESALAPORRA.CAT',1032,1310,22,white,390,'right')
  ctx.restore()
  return index
@@ -258,3 +277,4 @@ export function soundtrack(list,rate=44100){
  }
  return buf
 }
+

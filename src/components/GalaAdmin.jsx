@@ -2,6 +2,7 @@ import React,{useEffect,useRef,useState} from 'react'
 import {supabase} from '../lib/supabaseClient'
 import {scopes,program,duration,paint,soundtrack} from './GalaCore.mjs'
 import './GalaAdmin.css'
+import {films,makeFilms,storePair,titles,filenames} from './GalaFilms.mjs'
 import jimAvatar from './gala-jim.webp'
 
 function download(blob,name){
@@ -70,7 +71,74 @@ function OriginalPreview({onTime,limit}){
  return <div><p>Prem ▶ al reproductor de YouTube per veure la cursa amb Golden Brown de The Stranglers a velocitat normal. La pista de YouTube només sona durant la previsualització.</p>
  <div ref={mount}/>{error&&<p>No s’ha pogut obrir el reproductor. <a style={{color:'#ffda72'}} href="https://www.youtube.com/watch?v=W2o_HupXq1g" target="_blank" rel="noreferrer">Escoltar la gravació oficial</a></p>}</div>
 }
+function FilmCovers({model,images,data}){
+ const left=useRef(),right=useRef()
+ useEffect(()=>{
+  if(!data?.quizHistory?.length||!data.quizTop?.length||!model.players.length)return
+  const [race,awards]=films(model,data)
+  const preview={...model,series:{race,awards}}
+  paint(left.current,preview,'race',duration(race)-19,images)
+  paint(right.current,preview,'awards',7,images)
+ },[model,data,images])
+ if(!data?.quizHistory?.length||!data.quizTop?.length||!model.players.length)return null
+ return <><p>Previsualització de les dades actuals</p><div className="vp-gala-grid">
+  <div><strong>01 · Cursa TOP 20</strong><canvas ref={left} width="540" height="675" aria-label="Última jornada del TOP 20"/></div>
+  <div><strong>02 · Podis, Les Notes i Quiz</strong><canvas ref={right} width="540" height="675" aria-label="Podi dels alineadors"/></div>
+ </div></>
+}
+function SavedFilm({file,index}){
+ const ref=useRef()
+ useEffect(()=>{
+  const url=URL.createObjectURL(file)
+  ref.current.src=url
+  return ()=>URL.revokeObjectURL(url)
+ },[file])
+ return <div><strong>0{index+1} · {titles[index]}</strong>
+ <video ref={ref} controls playsInline preload="metadata"/>
+ <button type="button" onClick={()=>download(file,filenames[index]+'.mp4')}>Descarregar MP4 · 0{index+1}</button></div>
+}
 export default function GalaAdmin(){
+ const [pair,setPair]=useState(null),[progress,setProgress]=useState(''),[owner,setOwner]=useState('')
+ const batch=useRef(null),snapshot=useRef(null),custom=useRef(new Map())
+ useEffect(()=>{
+  let alive=true
+  supabase.auth.getSession().then(async({data})=>{
+   const user=data.session?.user?.id
+   if(alive&&user){
+    setOwner(user)
+    const previous=await storePair(user)
+    if(alive&&previous)setPair(p=>p||previous)
+   }
+  }).catch(()=>{})
+  const hide=()=>{if(document.hidden)batch.current?.abort()}
+  document.addEventListener('visibilitychange',hide)
+  return ()=>{alive=false;batch.current?.abort();document.removeEventListener('visibilitychange',hide)}
+ },[])
+ async function generate(){
+  if(batch.current||active.current)return
+  const controller=new AbortController()
+  batch.current=controller
+  let audio,lock
+  try{
+   setOnline(false);setProgress('Actualitzant les dades de l’Apertura…')
+   audio=new AudioContext()
+   await audio.resume()
+   lock=await navigator.wakeLock?.request('screen').catch(()=>null)
+   const ready=await refresh('apertura')
+   if(!ready)return
+   controller.signal.throwIfAborted()
+   const {data,model,images}=ready
+   const files=await makeFilms({audio,signal:controller.signal,model,data,images,progress:(i,p)=>setProgress('Vídeo '+(i+1)+' de 2 · '+titles[i]+' · '+Math.floor(100*p)+' %')})
+   controller.signal.throwIfAborted()
+   const saved={files,stamp:Date.now(),games:data.games.length,closed:data.closed,notes:model.openNotes,quiz:data.quizOpen}
+   setPair(saved)
+   try{
+    if(!owner)throw Error()
+    await storePair(owner,saved)
+   }catch{setMessage('Vídeos preparats. Descarrega’ls abans de sortir perquè el navegador no els ha pogut desar.')}
+  }catch(e){setMessage(controller.signal.aborted?'Generació cancel·lada. Mantén aquesta pestanya visible durant els dos vídeos.':'No s’han generat els dos vídeos. '+e.message)}
+  finally{batch.current=null;setProgress('');lock?.release().catch(()=>{});audio?.close().catch(()=>{})}
+ }
  const [scope,setScope]=useState('apertura'),[model,setModel]=useState(null),[key,setKey]=useState('Cursa TOP 20')
  const [message,setMessage]=useState(''),[loading,setLoading]=useState(false),[time,setTime]=useState(0),[mode,setMode]=useState(''),[music,setMusic]=useState(true)
  const [online,setOnline]=useState(false)
@@ -91,8 +159,8 @@ export default function GalaAdmin(){
  }
  useEffect(()=>{const pause=()=>{if(document.hidden&&active.current){stop();setMessage('Pestanya oculta. Reprèn la previsualització o torna a exportar el vídeo.')}};document.addEventListener('visibilitychange',pause);return ()=>{request.current++;stop();document.removeEventListener('visibilitychange',pause)}},[])
  useEffect(()=>{
-  if(model&&!active.current)paint(canvas.current,model,key,time,images.current)
- },[model,key,time])
+  if(model&&canvas.current&&!active.current)paint(canvas.current,model,key,time,images.current)
+ },[model,key,time,!!progress])
  async function refresh(next){
   const id=++request.current
   setOnline(false);setLoading(true);setScope(next);setModel(null);setMessage('Carregant classificacions i notes…')
@@ -104,21 +172,24 @@ export default function GalaAdmin(){
    if(d.games.some(g=>!g.top?.length||!g.entries))throw Error('Falta una classificació històrica. Revisa les puntuacions abans de generar la gala.')
    d.players.forEach(p=>{if(p.avatar_path&&p.avatar_bucket)p.pic=supabase.storage.from(p.avatar_bucket).getPublicUrl(p.avatar_path).data.publicUrl})
    const result=program(d,next)
-   const roster=Object.values(result.series).flat().flatMap(c=>c.type==='race'?c.rows.map(([id])=>result.by.get(id)):c.rows)
+   const roster=Object.values(result.series).flat().flatMap(c=>c.type==='race'?c.rows.map(([id])=>result.by.get(id)):c.rows).concat(d.quizHistory||[],d.quizTop||[])
    const urls=[...new Set(roster.map(u=>u?.pic).filter(url=>/^https:\/\//.test(url)))]
    const pics=new Map()
    setMessage('Preparant els avatars i els cromos…')
    let cursor=0
    await Promise.all(Array.from({length:10},async()=>{
     while(cursor<urls.length&&id===request.current){
-     const url=urls[cursor++],img=await photo(url)
+     if(batch.current?.signal.aborted)return
+     const url=urls[cursor++],img=custom.current.get(url)||await photo(url)
      if(img)pics.set(url,img)
      if(id===request.current)setMessage('Avatars i cromos · '+pics.size+' / '+urls.length)
     }
    }))
    if(id!==request.current)return
-   setMissing([...new Map(roster.filter(u=>u?.pic&&!pics.has(u.pic)).map(u=>[u.pic,u])).values()]);images.current=pics;setTime(0);setKey('Cursa TOP 20');setModel(result)
+   if(batch.current?.signal.aborted){setMessage('Generació cancel·lada.');return}
+   snapshot.current=d;setMissing([...new Map(roster.filter(u=>u?.pic&&!pics.has(u.pic)).map(u=>[u.pic,u])).values()]);images.current=pics;setTime(0);setKey('Cursa TOP 20');setModel(result)
    setMessage(d.games.length+' de '+d.pool+' partits puntuats · '+d.count+' participants · '+(d.closed?'Classificació tancada':'Classificació provisional')+(result.openNotes?' · Notes obertes fins al '+new Date(d.until).toLocaleString('ca-ES'):''))
+   return {data:d,model:result,images:pics}
   }catch(e){if(id===request.current)setMessage('No s’ha pogut preparar la gala. '+e.message)}
   finally{if(id===request.current)setLoading(false)}
  }
@@ -184,10 +255,21 @@ export default function GalaAdmin(){
  }
  return <div className="vp-gala">
  <div className="vp-gala-head"><strong>Gala 26/27</strong>
- <select aria-label="Competició" disabled={!!mode||loading} value={scope} onChange={e=>refresh(e.target.value)}>{Object.entries(scopes).map(([v,n])=><option key={v} value={v}>{n}</option>)}</select>
- <button type="button" disabled={!!mode||loading} onClick={()=>refresh(scope)}>Actualitzar dades</button></div>
+ <select aria-label="Competició" disabled={!!mode||loading||!!progress} value={scope} onChange={e=>refresh(e.target.value)}>{Object.entries(scopes).map(([v,n])=><option key={v} value={v}>{n}</option>)}</select>
+ {scope!=='apertura'&&<button type="button" disabled={!!mode||loading||!!progress} onClick={()=>refresh(scope)}>Actualitzar dades</button>}</div>
+ {scope==='apertura'&&<section className="vp-films">
+ <div className="vp-gala-head">
+ <strong>Els dos vídeos de l’Apertura</strong>
+ {progress?<button type="button" onClick={()=>batch.current?.abort()}>Cancel·lar</button>:<button className="vp-generate" type="button" disabled={!!mode||loading} onClick={generate}>Actualitzar i generar els 2 vídeos</button>}
+ </div>
+ <p>01 · Cursa TOP 20 amb el vals i la copa. 02 · Podis, Les Notes i Quiz amb La ruta de les corones. Deixa aquesta pestanya oberta i visible durant uns 4 min 10 s. Si canvies de pestanya es cancel·larà la generació. No es publica res.</p>
+ {progress&&<strong role="status">{progress}</strong>}
+ {!pair&&model&&!progress&&<FilmCovers model={model} images={images.current} data={snapshot.current}/> }
+ {pair&&<><p>Última generació en aquest navegador · {new Date(pair.stamp).toLocaleString('ca-ES')} · {pair.games} partits · {pair.closed?'Classificació tancada':'Provisional'}{pair.notes?' · Votació oberta en generar els vídeos':''}{pair.quiz?' · Quiz obert en generar els vídeos':''}</p>
+ <div className="vp-gala-grid">{pair.files.map((file,i)=><SavedFilm key={i} file={file} index={i}/>)}</div></>}
+ </section>}
  <p role="status">{message}</p>
- {model&&<>
+ {model&&!progress&&<><h3>Edició manual per seccions</h3>
  {scope==='clausura'&&<p>Al Clausura, els empats de la cursa intermèdia es reconstrueixen sense medalles. El podi segueix la classificació oficial.</p>}
  <div className="vp-gala-grid"><div>
  <canvas ref={canvas} width="1080" height="1350" aria-label="Previsualització de la gala"/>
@@ -210,7 +292,7 @@ export default function GalaAdmin(){
  const file=e.target.files?.[0];if(!file)return
  const url=URL.createObjectURL(file)
  try{const img=await readImage(url);if(!img||active.current)return
- images.current.set(u.pic,img);setMissing(old=>old.filter(x=>x.pic!==u.pic))
+ custom.current.set(u.pic,img);images.current.set(u.pic,img);setMissing(old=>old.filter(x=>x.pic!==u.pic))
  if(canvas.current)paint(canvas.current,model,key,time,images.current)
  }finally{URL.revokeObjectURL(url)}
  }}/></label>)}
@@ -227,3 +309,4 @@ export default function GalaAdmin(){
  </>}
  </div>
 }
+
