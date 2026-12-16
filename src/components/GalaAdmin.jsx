@@ -128,9 +128,9 @@ export default function GalaAdmin(){
    if(!ready)return
    controller.signal.throwIfAborted()
    const {data,model,images}=ready
-   const files=await makeFilms({audio,signal:controller.signal,model,data,images,progress:(i,p)=>setProgress('Vídeo '+(i+1)+' de 2 · '+titles[i]+' · '+Math.floor(100*p)+' %')})
+   const files=await makeFilms({audio,signal:controller.signal,model,data,images,progress:(i,p)=>setProgress('Vídeo '+(i+1)+' de 2 · '+titles[i]+' · '+(typeof p==='string'?p:Math.floor(100*p)+' %'))})
    controller.signal.throwIfAborted()
-   const saved={files,stamp:Date.now(),games:data.games.length,closed:data.closed,notes:model.openNotes,quiz:data.quizOpen}
+   const saved={files,xReady:true,stamp:Date.now(),games:data.games.length,closed:data.closed,notes:model.openNotes,quiz:data.quizOpen}
    setPair(saved)
    try{
     if(!owner)throw Error()
@@ -262,10 +262,11 @@ export default function GalaAdmin(){
  <strong>Els dos vídeos de l’Apertura</strong>
  {progress?<button type="button" onClick={()=>batch.current?.abort()}>Cancel·lar</button>:<button className="vp-generate" type="button" disabled={!!mode||loading} onClick={generate}>Actualitzar i generar els 2 vídeos</button>}
  </div>
- <p>01 · Cursa TOP 20 amb el vals i la copa. 02 · Podis, Les Notes i Quiz amb La ruta de les corones. Deixa aquesta pestanya oberta i visible durant uns 4 min 10 s. Si canvies de pestanya es cancel·larà la generació. No es publica res.</p>
+ <p>01 · Cursa TOP 20 amb el vals i la copa. 02 · Podis, Les Notes i Quiz amb La ruta de les corones. Deixa aquesta pestanya oberta i visible fins al final. La gravació dura 4 min 10 s i la conversió per a X pot trigar uns minuts més. Si canvies de pestanya es cancel·larà la generació. No es publica res.</p>
  {progress&&<strong role="status">{progress}</strong>}
  {!pair&&model&&!progress&&<FilmCovers model={model} images={images.current} data={snapshot.current}/> }
  {pair&&<><p>Última generació en aquest navegador · {new Date(pair.stamp).toLocaleString('ca-ES')} · {pair.games} partits · {pair.closed?'Classificació tancada':'Provisional'}{pair.notes?' · Votació oberta en generar els vídeos':''}{pair.quiz?' · Quiz obert en generar els vídeos':''}</p>
+ <p>{pair.xReady?'MP4 per a X · H.264 + AAC verificats':'Versió anterior. Torna a generar els vídeos per comprovar el format per a X.'}</p>
  <div className="vp-gala-grid">{pair.files.map((file,i)=><SavedFilm key={i} file={file} index={i}/>)}</div></>}
  </section>}
  <p role="status">{message}</p>

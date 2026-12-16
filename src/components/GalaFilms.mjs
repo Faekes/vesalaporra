@@ -46,6 +46,8 @@ export function storePair(user,pair){
 export async function makeFilms({audio,signal,model,data,images,progress}){
  const mimeType=['video/mp4;codecs=avc1.420028,mp4a.40.2','video/mp4'].find(f=>window.MediaRecorder?.isTypeSupported(f))
  if(!mimeType)throw Error('Per generar MP4, obre la gala amb Chrome o Edge actualitzat a l’ordinador.')
+ const {exportForX}=await import('./GalaExport.mjs')
+ signal.throwIfAborted()
  const lists=films(model,data)
  const canvas=document.createElement('canvas')
  canvas.width=1080;canvas.height=1350
@@ -73,8 +75,9 @@ export async function makeFilms({audio,signal,model,data,images,progress}){
    buf.copyToChannel(fx,0);prepare(buf,.6)
   }
   stream.addTrack(dest.stream.getAudioTracks()[0])
+  let blob
   try{
-   const blob=await new Promise((resolve,reject)=>{
+   blob=await new Promise((resolve,reject)=>{
     const rec=new MediaRecorder(stream,{mimeType,videoBitsPerSecond:6500000,audioBitsPerSecond:192000})
     let frame,last=-1,done=false
     const chunks=[]
@@ -107,12 +110,12 @@ export async function makeFilms({audio,signal,model,data,images,progress}){
     }
     tick()
    })
-   files.push(blob)
   }finally{
    stream.getTracks().forEach(t=>t.stop())
    sources.forEach(src=>{src.stop();src.disconnect()})
    dest.disconnect()
   }
+  files.push(await exportForX(blob,len,signal,status=>progress(i,status)))
  }
  return files
 }
