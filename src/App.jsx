@@ -3,6 +3,7 @@ import { supabase } from "./lib/supabaseClient";
 import VesalaporraDesktopAppLauncher from "./components/VesalaporraDesktopAppLauncher";
 const LazyClashOfErasCatalog = lazy(() => import("./components/ClashOfErasCatalog"));
 const LazyQuiz14 = lazy(() => import("./components/Quiz14"));
+const LazyGalaAdmin = lazy(() => import("./components/GalaAdmin"));
 const LazyQuizAdmin = lazy(() => import("./components/QuizAdmin"));
 import NotificationPreferencesCard from "./components/NotificationPreferencesCard";
 import CompetitionArchiveRanking from "./components/CompetitionArchiveRanking";
@@ -937,7 +938,7 @@ const getVesalaporraRouteState = (
 
   if (section === "puntuacions") {
     const adminScoringTab =
-      secondSlug === "quiz" ? "quiz" : secondSlug === "jugadors"
+      secondSlug === "gala" ? "gala" : secondSlug === "quiz" ? "quiz" : secondSlug === "jugadors"
         ? "players"
         : secondSlug === "propers-partits"
           ? "upcoming"
@@ -1002,6 +1003,7 @@ const getVesalaporraPath = ({
   }
 
   if (activePage === "scoring") {
+    if (adminScoringTab === "gala") return "/puntuacions/gala";
     if (adminScoringTab === "quiz") return "/puntuacions/quiz";
     if (adminScoringTab === "players") {
       return "/puntuacions/jugadors";
@@ -1927,7 +1929,7 @@ const ACHIEVEMENT_CATALOG = [
     icon: "winter-snowflake",
     title: "Campió de l’Apertura 26/27",
     description:
-      "Guanya l’Apertura 2026/27, fins al Barça–Reial Societat previst per al 20 de desembre inclòs.",
+      "Guanya l’Apertura 2026/27, fins al Barça–Reial Societat del 19 de desembre inclòs.",
   },
   {
     id: "clausura_champion_2026_27",
@@ -12553,7 +12555,7 @@ const loadRealRanking = async ({ quiet = false, matchId = null } = {}) => {
                     updateOfficialMatchScore("away", nextScore)
                   }
                 />
-              ) : adminScoringTab === "players" ? (
+              ) : adminScoringTab === "gala" ? (<div className="admin-player-hero-summary"><span>VESALAPORRA</span><strong>Gala i premis</strong><small>Previsualització i descàrrega per a administradors</small></div>) : adminScoringTab === "players" ? (
                 <div className="admin-player-hero-summary">
                   <span>PARTIT EN PREPARACIÓ</span>
                   <strong>{adminPreparationMatchLabel}</strong>
@@ -12621,6 +12623,7 @@ const loadRealRanking = async ({ quiet = false, matchId = null } = {}) => {
                 PROPERS PARTITS
               </button>
               <button type="button" role="tab" aria-selected={adminScoringTab === "quiz"} className={adminScoringTab === "quiz" ? "admin-area-tab active" : "admin-area-tab"} onClick={() => setAdminScoringTab("quiz")}>GESTIONAR QUIZ</button>
+              <button type="button" role="tab" aria-selected={adminScoringTab === "gala"} className={adminScoringTab === "gala" ? "admin-area-tab active" : "admin-area-tab"} onClick={() => setAdminScoringTab("gala")}>GALA</button>
             </div>
 
             {adminScoringTab === "match" ? (
@@ -13328,7 +13331,7 @@ const loadRealRanking = async ({ quiet = false, matchId = null } = {}) => {
                   )}
                 </section>
               </section>
-            ) : adminScoringTab === "quiz" ? (<QuizAdmin />) : (
+            ) : adminScoringTab === "gala" ? (<Suspense fallback={<p>Carregant la gala…</p>}><LazyGalaAdmin /></Suspense>) : adminScoringTab === "quiz" ? (<QuizAdmin />) : (
               <section className="admin-player-workspace" role="tabpanel">
                 {adminMatchFeedback?.message && (
                   <div
