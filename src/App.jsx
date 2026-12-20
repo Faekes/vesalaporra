@@ -10957,6 +10957,7 @@ const loadRealRanking = async ({ quiet = false, matchId = null } = {}) => {
       )}
 
       <main className="app-main">
+        {activePage === "play" && <ChristmasGala matchKey={`${matchData.id}:${matchData.isUpcomingPreview}:${matchData.predictionsOpenAt}`} />}
         {activePage === "instructions" && <ClashOfErasCatalog />}
         {activePage === "quiz" && <Quiz14 isAdmin={isAdmin} userId={authUser?.id || null} displayName={profileDisplayName} avatarUrl={profileAvatarUrl} renderOpponentBadge={(edition) => <TeamColorBadge teamId={edition?.opponent_team_key} colors={edition?.opponent_colors?.filter(Boolean)||[]} pattern={edition?.opponent_pattern||"solid"} />} />}
 
@@ -16247,3 +16248,49 @@ function App() {
 export default App;
 
 
+
+function ChristmasGala({matchKey}) {
+  const [visible,show]=useState(false);
+  useEffect(()=>{
+    let live=true, request=0;
+    async function check(){
+      const id=++request;
+      const {data,error}=await supabase.rpc("vesalaporra_public_competition_state");
+      if(live && id===request && !error) show(data?.season_key==="TEMPORADA_2026_27" && data.phase==="apertura");
+    }
+    const refresh=()=>{if(!document.hidden)check().catch(()=>{});};
+    refresh();
+    const timer=setInterval(refresh,30000);
+    document.addEventListener("visibilitychange",refresh);
+    return ()=>{live=false;clearInterval(timer);document.removeEventListener("visibilitychange",refresh);};
+  },[matchKey]);
+  if(!visible)return null;
+  return <section className="vp-nadal" aria-labelledby="nadal-title">
+    <style>{`
+    .vp-nadal{width:100%;max-width:950px;margin:0 auto 24px;text-align:center;background:linear-gradient(145deg,#101d39,#090e21 56%,#310e24);color:#fff;border:1px solid #bd944971;border-radius:22px;overflow:hidden;box-sizing:border-box}
+    .vp-nadal img{display:block;width:100%;height:auto}
+    .vp-nadal h1{font:900 clamp(24px,4vw,41px)/1.08 system-ui;color:#ffdf89;margin:22px 14px 12px;letter-spacing:-.04em;text-wrap:balance}
+    .vp-nadal p{font:500 clamp(14px,2vw,17px)/1.55 system-ui;margin:0 16px;text-wrap:balance;color:#e0e6f4}
+    .vp-nadal p b{color:#ffdc81}
+    .vp-nadal h2{display:flex;align-items:center;gap:14px;justify-content:center;text-transform:uppercase;font:800 clamp(12px,2vw,16px)/1.4 system-ui;letter-spacing:.13em;margin:26px 6% 18px;color:#ffe4a0}
+    .vp-nadal h2:before,.vp-nadal h2:after{content:"";flex:1;height:1px;background:#ffe4a055}
+    .vp-nadal section{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;margin:0 auto;padding:0 14px 22px;max-width:790px}
+    .vp-nadal figure{margin:0;min-width:0;background:#080e20;border:1px solid #ffffff24;border-radius:15px;overflow:hidden}
+    .vp-nadal video{display:block;width:100%;aspect-ratio:4/5;background:#060b19}
+    .vp-nadal figcaption{padding:14px 6px;font:700 16px/1.35 system-ui;color:white}
+    .vp-nadal small{display:block;color:#ffda82;font:700 12px/1.8 system-ui;letter-spacing:.1em}
+    @media(max-width:620px){.vp-nadal section{grid-template-columns:1fr;max-width:420px}}
+    `}</style>
+    <img src="/gala2627/nadal.webp" alt="Raphinha, Flick i Lamine Yamal brinden amb cava entre regals i medalles de Vesalaporra" />
+    <h1 id="nadal-title">Bon Nadal i feliç any 2027 a tothom!</h1>
+    <p>Gràcies per compartir aquest Apertura amb nosaltres. Ens veiem al començament del Clausura!</p>
+    <p>Primer partit · <b>Espanyol–Barça</b><br/><time dateTime="2027-01-02T21:00:00+01:00">Dissabte 2 de gener de 2027 · 21 h</time></p>
+    <h2>Gala de l’Apertura</h2>
+    <section aria-label="Vídeos de la gala">{["La cursa pel títol","Podis, Les Notes i Quiz"].map((title,i)=>
+      <figure key={title}>
+        <figcaption><small>0{i+1} · {i?"2:19":"1:51"}</small>{title}</figcaption>
+        <video aria-label={title} controls playsInline preload="none" poster={`/gala2627/p${i+1}.webp`} src={`/gala2627/final${i+1}.mp4`}
+          onPlay={e=>e.currentTarget.closest(".vp-nadal").querySelectorAll("video").forEach(v=>{if(v!==e.currentTarget)v.pause()})} />
+      </figure>)}</section>
+  </section>;
+}
