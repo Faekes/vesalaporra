@@ -4609,7 +4609,7 @@ const [expandedProfilePrediction, setExpandedProfilePrediction] =
     return ACHIEVEMENT_CATALOG.filter(({ id }) => {
       if (clausura && id === "preseason_champion_2026") return false;
       if (clausura && (scope === "phase" || scope === "new")) {
-        return id !== "winter_champion_2026" && medals[id] > 0;
+        return medals[id] > 0;
       }
       return (general && medals[id] > 0) || (user?.achievementIds || []).includes(id);
     }).map((achievement) => ({
