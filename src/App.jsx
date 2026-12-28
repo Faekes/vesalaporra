@@ -4608,7 +4608,7 @@ const [expandedProfilePrediction, setExpandedProfilePrediction] =
     const medals = (general ? generalAchievementMultipliersByUser : achievementMultipliersByUser)[user?.id] || {};
     return ACHIEVEMENT_CATALOG.filter(({ id }) => {
       if (clausura && id === "preseason_champion_2026") return false;
-      if (clausura && scope === "phase") {
+      if (clausura && (scope === "phase" || scope === "new")) {
         return id !== "winter_champion_2026" && medals[id] > 0;
       }
       return (general && medals[id] > 0) || (user?.achievementIds || []).includes(id);
@@ -9434,6 +9434,7 @@ const loadRealRanking = async ({ quiet = false, matchId = null } = {}) => {
     const userIds = [...new Set([
       ...rankingUsers.map((user) => user.id),
       ...phaseRankingUsers.map((user) => user.id),
+      ...newPredictionRankingUsers.map((user) => user.id),
       ...privateLeagueMembers.map((member) => member.userId),
       selectedProfileUser?.id,
     ].filter(Boolean))];
@@ -9485,7 +9486,7 @@ const loadRealRanking = async ({ quiet = false, matchId = null } = {}) => {
     }
 
     return () => { isCurrent = false; };
-  }, [activePage, competitionPhase, rankingUsers, phaseRankingUsers, privateLeagueMembers, profileAchievements, selectedProfileUser?.id]);
+  }, [activePage, competitionPhase, rankingUsers, phaseRankingUsers, newPredictionRankingUsers, privateLeagueMembers, profileAchievements, selectedProfileUser?.id]);
 
   useEffect(() => {
     if (
