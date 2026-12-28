@@ -7221,9 +7221,13 @@ const loadRealRanking = async ({ quiet = false, matchId = null } = {}) => {
         }),
       ]);
 
+    const awaitingClausura = phaseState?.phase === "clausura" && phaseRows.length === 0;
+    if (awaitingClausura && requestId === rankingRequestRef.current) {
+      rankingMatchSelectionRef.current = null;
+    }
     const mergedRows = mergeRankingScopes(
       generalRows,
-      jornadaRows,
+      awaitingClausura ? [] : jornadaRows,
     );
 
     const profileCreatedAtById =
@@ -7247,10 +7251,10 @@ const loadRealRanking = async ({ quiet = false, matchId = null } = {}) => {
     setPhaseRankingUsers(phaseRows);
     setCompetitionPhase(phaseState?.phase || "apertura");
     setNewPredictionRankingUsers(newPredictionRows);
-    setScoredJornades(jornadas);
-    setSelectedRankingMatchId(effectiveMatchId);
+    setScoredJornades(awaitingClausura ? [] : jornadas);
+    setSelectedRankingMatchId(awaitingClausura ? null : effectiveMatchId);
     setRankingJornadaNumber(
-      jornadas.find(
+      awaitingClausura ? null : jornadas.find(
         (jornada) => String(jornada.match_id) === String(effectiveMatchId),
       )?.jornada_number || jornadaNumber,
     );
@@ -14203,7 +14207,7 @@ const loadRealRanking = async ({ quiet = false, matchId = null } = {}) => {
 )}
   </div>
     <div className="ranking-jornada-navigation">
-    {rankingTab === "jornada" && (
+    {rankingTab === "jornada" && scoredJornades.length > 0 && (
       <>
         <button
           type="button"
@@ -14248,7 +14252,9 @@ const loadRealRanking = async ({ quiet = false, matchId = null } = {}) => {
                   <strong>
                     {rankingTab === "new"
                       ? "Encara no hi ha cap porra confirmada"
-                      : "Encara no hi ha cap jornada puntuada"}
+                      : competitionPhase === "clausura" && (rankingTab === "jornada" || rankingTab === "phase")
+                        ? "Encara no hi ha cap jornada puntuada del Clausura"
+                        : "Encara no hi ha cap jornada puntuada"}
                   </strong>
                   <span>
                     {rankingTab === "new"
