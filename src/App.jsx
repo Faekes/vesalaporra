@@ -7178,12 +7178,23 @@ const loadRealRanking = async ({ quiet = false, matchId = null } = {}) => {
   setRankingError("");
 
   try {
-    const jornadas = await fetchScoredJornades();
-    const effectiveMatchId =
+    const [allJornadas, phaseState] = await Promise.all([
+      fetchScoredJornades(),
+      supabase.rpc("vesalaporra_public_competition_state").then(({data,error}) => {
+        if (error) throw error;
+        return data;
+      }),
+    ]);
+    const finalizedIds = new Set(phaseState?.clausura_scored_ids || []);
+    const awaitingClausura = phaseState?.phase === "clausura" &&
+      !allJornadas.some(row => finalizedIds.has(row.match_id));
+    const jornadas = awaitingClausura ? [] : allJornadas;
+    const effectiveMatchId = awaitingClausura ? null : (
       matchId ||
       rankingMatchSelectionRef.current ||
       jornadas[jornadas.length - 1]?.match_id ||
-      null;
+      null
+    );
 
     const [
       generalRows,
@@ -7192,11 +7203,10 @@ const loadRealRanking = async ({ quiet = false, matchId = null } = {}) => {
       preseasonFinalPositionById,
       newPredictionRows,
       phaseRows,
-      phaseState,
     ] =
       await Promise.all([
         fetchRankingScope("general"),
-        fetchRankingScope("jornada", effectiveMatchId),
+        effectiveMatchId ? fetchRankingScope("jornada", effectiveMatchId) : [],
         fetchLatestScoredJornadaNumber().catch((error) => {
           console.warn(
             "No s’ha pogut carregar el número de jornada:",
@@ -7215,13 +7225,8 @@ const loadRealRanking = async ({ quiet = false, matchId = null } = {}) => {
         }),
         fetchNewPredictionRanking(),
         fetchRankingScope("phase"),
-        supabase.rpc("vesalaporra_public_competition_state").then(({data,error}) => {
-          if (error) throw error;
-          return data;
-        }),
       ]);
 
-    const awaitingClausura = phaseState?.phase === "clausura" && phaseRows.length === 0;
     if (awaitingClausura && requestId === rankingRequestRef.current) {
       rankingMatchSelectionRef.current = null;
     }
