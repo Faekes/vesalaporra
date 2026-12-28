@@ -4603,18 +4603,19 @@ const [expandedProfilePrediction, setExpandedProfilePrediction] =
   : "jornada";
 
   const getRankingAchievements = (user, scope) => {
-    const multipliersByUser =
-      scope === "general" && competitionPhase === "clausura"
-        ? generalAchievementMultipliersByUser
-        : achievementMultipliersByUser;
-
-    return ACHIEVEMENT_CATALOG.filter((achievement) =>
-      (competitionPhase !== "clausura" || achievement.id !== "preseason_champion_2026") &&
-      (user?.achievementIds || []).includes(achievement.id),
-    ).map((achievement) => ({
+    const clausura = competitionPhase === "clausura";
+    const general = clausura && scope === "general";
+    const medals = (general ? generalAchievementMultipliersByUser : achievementMultipliersByUser)[user?.id] || {};
+    return ACHIEVEMENT_CATALOG.filter(({ id }) => {
+      if (clausura && id === "preseason_champion_2026") return false;
+      if (clausura && scope === "phase") {
+        return id !== "winter_champion_2026" && medals[id] > 0;
+      }
+      return (general && medals[id] > 0) || (user?.achievementIds || []).includes(id);
+    }).map((achievement) => ({
       ...achievement,
       unlocked: true,
-      multiplier: multipliersByUser[user?.id]?.[achievement.id] || 1,
+      multiplier: medals[achievement.id] || 1,
     }));
   };
 
@@ -15857,7 +15858,7 @@ const loadRealRanking = async ({ quiet = false, matchId = null } = {}) => {
                                                 <RankingAchievementIcons
                                                   achievements={getRankingAchievements(
                                                     user,
-                                                    privateLeagueRankingTab,
+                                                    "general",
                                                   )}
                                                   className="ranking-row-medals"
                                                 />
