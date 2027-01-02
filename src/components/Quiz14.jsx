@@ -1,6 +1,23 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { supabase } from "../lib/supabaseClient";
 import "./Quiz14.css";
+function galleryTitle(title) {
+ return title
+  .replace(/\bAtl[eéè]tic[oa]?\s+(?:de\s+)?Madrid\b/gi, "Atleti")
+  .replace(/\bManchester City\b/gi, "City")
+  .replace(/\bReal Sociedad\b/gi, "La Real")
+  .replace(/\bSporting de Gij[oó]n\b/gi, "Sporting")
+  .replace(/\bAthletic (?:Club de |de )?Bilbao\b/gi, "Athletic")
+  .replace(/\bManchester United\b/gi, "United");
+}
+
+const galleryLabel = {
+ display: "-webkit-box", WebkitBoxOrient: "vertical", WebkitLineClamp: 2,
+ lineHeight: 1.2, height: "2.4em", width: "100%", overflow: "hidden",
+ overflowWrap: "anywhere", textWrap: "balance", alignSelf: "center"
+};
+
+
 const YOYA_FANTASY_LINK = "https://yoyafantasy.boltxevic.chatgpt.site/";
 const GAME_LINK = "https://lliga-epoques-prova.boltxevic.chatgpt.site/";
 const QUIZ_CROWN = "👑";
@@ -127,7 +144,7 @@ export default function Quiz14({userId,displayName,avatarUrl,renderOpponentBadge
   wins.push(edition);
   winsByUser.set(winnerId, wins);
  }
- const championsGallery=<section className="q14-champions" aria-label="Galeria de campions dels quiz"><div className="q14-champions-heading"><span>👑</span><div><h3>GALERIA DE CAMPIONS</h3><p>Els culers que han arribat al cim</p></div></div>{champions.length?<div className="q14-champions-grid">{champions.map(e=><button className="q14-champion-frame" key={e.id} onClick={()=>{setRanking([]);setRankingView("jornada");setSelectedId(e.id);}} aria-label={"Veure classificació de "+e.title}><div className="q14-champion-portrait"><span className="q14-champion-crown" aria-label="Campió">{QUIZ_CROWN}</span>{e.champion.avatar_url?<img src={e.champion.avatar_url} alt={e.champion.display_name}/>:<span className="q14-champion-placeholder">⚽</span>}</div><strong>{e.champion.display_name}</strong><span className="q14-champion-quiz">{e.title}</span><small>{e.champion.score} punts</small></button>)}</div>:<p className="q14-champions-empty">El primer quadre s’omplirà quan es tanqui el primer quiz.</p>}</section>;
+ const championsGallery=<section className="q14-champions" aria-label="Galeria de campions dels quiz"><div className="q14-champions-heading"><span>👑</span><div><h3>GALERIA DE CAMPIONS</h3><p>Els culers que han arribat al cim</p></div></div>{champions.length?<div className="q14-champions-grid">{champions.map(e=><button className="q14-champion-frame" key={e.id} onClick={()=>{setRanking([]);setRankingView("jornada");setSelectedId(e.id);}} aria-label={"Veure classificació de "+e.title+", campió: "+e.champion.display_name}><div className="q14-champion-portrait"><span className="q14-champion-crown" aria-label="Campió">{QUIZ_CROWN}</span>{e.champion.avatar_url?<img src={e.champion.avatar_url} alt={e.champion.display_name}/>:<span className="q14-champion-placeholder">⚽</span>}</div><strong style={galleryLabel} title={e.champion.display_name}>{e.champion.display_name}</strong><span className="q14-champion-quiz" style={galleryLabel} title={e.title}>{galleryTitle(e.title)}</span><small>{e.champion.score} punts</small></button>)}</div>:<p className="q14-champions-empty">El primer quadre s’omplirà quan es tanqui el primer quiz.</p>}</section>;
  const general=rankingView==="general", displayedRanking=general?generalRanking:ranking;
  const participants=displayedRanking.length;
  const finished=ranking.filter(p=>p.finished).length;
